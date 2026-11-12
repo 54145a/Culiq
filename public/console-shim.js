@@ -2,9 +2,17 @@
 // never a module import — relative imports and page CSP would break it).
 // Wraps console methods in place (calls still reach the page's original
 // console, so page behavior is preserved) and forwards serialized entries to
-// the isolated content script via window.postMessage. Idempotent: re-injection
-// on the same page never double-wraps.
+// the isolated content script over a MessagePort.
 //
+// Capture output must never travel over window.postMessage: that bus belongs
+// to the page, so a page listener that logs (or re-broadcasts) the messages it
+// receives would feed our own entries back into the console — a capture →
+// echo → capture loop that never terminates. A MessagePort is private to its
+// two ends, so page listeners cannot observe capture traffic at all. Only the
+// handshake uses the window bus, it carries no captured output, and both sides
+// cap how often they answer it.
+//
+// Idempotent: re-injection on the same page never double-wraps.
 // Keep this file self-contained plain JS — it must never import anything.
 (function () {
 	"use strict";
@@ -13,6 +21,22 @@
 
 	var MAGIC = "culiq.console.v1";
 	var TEXT_LIMIT = 2000;
+	/** Entries logged before the content script hands us a port. */
+	var PENDING_LIMIT = 200;
+	/** Handshake attempts, so a late content script still gets a port. */
+	var HELLO_ATTEMPTS = 10;
+	var HELLO_INTERVAL = 500;
+
+	var port = null;
+	/** Identity of the content-script instance that owns `port`. */
+	var peer = null;
+	var pending = [];
+	var hellos = 0;
+	var helloTimer;
+	// A console call can re-enter the capture path: serializing an argument runs
+	// page code (toJSON, getters), which may log again. Capture only the outer
+	// call; the nested one still reaches the page's console untouched.
+	var emitting = false;
 
 	var serialize = function (value, depth) {
 		if (value === null) return "null";
@@ -58,26 +82,101 @@
 			.slice(0, TEXT_LIMIT);
 	};
 
-	var post = function (entry) {
+	var deliver = function (entry) {
 		try {
-			window.postMessage({ magic: MAGIC, entry: entry }, "*");
+			port.postMessage({ magic: MAGIC, entry: entry });
+			return true;
 		} catch {
-			// Structured clone can reject on exotic arguments — dropping one
-			// entry is better than breaking the page's console call.
+			// Structured clone can reject on exotic arguments and a closed port
+			// throws — dropping one entry beats breaking the page's console call.
+			port = null;
+			return false;
 		}
 	};
 
-	var emit = function (level, args) {
-		var text = format(args);
-		// Methods that print nothing on this call (groupEnd, countReset(),
-		// time() start) would format as empty text — not worth a buffer slot.
-		if (text.length === 0) return;
-		// A page-side message listener that logs what it receives would echo
-		// our own broadcasts back into the console, and capturing that echo
-		// would broadcast it again — an infinite feedback loop. Any text
-		// mentioning the magic marker is such an echo: drop it.
-		if (text.indexOf(MAGIC) !== -1) return;
-		post({ t: Date.now(), level: level, text: text });
+	var send = function (entry) {
+		if (port) {
+			if (deliver(entry)) return;
+		}
+		if (pending.length < PENDING_LIMIT) pending.push(entry);
+	};
+
+	var stopAsking = function () {
+		if (helloTimer === undefined) return;
+		clearInterval(helloTimer);
+		helloTimer = undefined;
+	};
+
+	// Keep the first port of a given content-script instance: a duplicate reply
+	// must not close the connection the backlog was already drained into. The
+	// port is announced so the content script can release the ones it offered
+	// but we did not take.
+	var attach = function (next, nonce) {
+		if (port) return;
+		port = next;
+		peer = nonce ?? null;
+		hellos = HELLO_ATTEMPTS;
+		stopAsking();
+		try {
+			next.postMessage({ magic: MAGIC, ready: true, nonce: peer });
+		} catch {
+			port = null;
+			return;
+		}
+		var backlog = pending;
+		pending = [];
+		for (var i = 0; i < backlog.length; i++) {
+			if (!deliver(backlog[i])) {
+				pending = backlog.slice(i);
+				return;
+			}
+		}
+	};
+
+	var requestPort = function () {
+		if (port || hellos >= HELLO_ATTEMPTS) {
+			if (hellos >= HELLO_ATTEMPTS) stopAsking();
+			return;
+		}
+		hellos++;
+		try {
+			window.postMessage({ magic: MAGIC, requestPort: true, nonce: peer }, "*");
+		} catch {
+			// Nothing to do — capture stays unavailable on this page.
+		}
+	};
+
+	// A different content-script instance means the extension reloaded: the port
+	// we hold belongs to a dead script, so drop it and connect to the new one.
+	var resetPeer = function (nonce) {
+		if (port) {
+			try {
+				port.postMessage({ magic: MAGIC, closed: true });
+				port.close();
+			} catch {
+				// Already gone — nothing to release.
+			}
+		}
+		port = null;
+		peer = nonce ?? null;
+		hellos = 0;
+		requestPort();
+	};
+
+	var emit = function (level, args, source) {
+		if (emitting) return;
+		emitting = true;
+		try {
+			var text = format(args);
+			// Methods that print nothing on this call (groupEnd, countReset(),
+			// time() start) would format as empty text — not worth a buffer slot.
+			if (text.length === 0) return;
+			var entry = { t: Date.now(), level: level, text: text };
+			if (source) entry.source = source;
+			send(entry);
+		} finally {
+			emitting = false;
+		}
 	};
 
 	// Level classification only — any console method not listed here is
@@ -119,21 +218,42 @@
 
 	window.addEventListener("error", function (event) {
 		var error = event.error instanceof Error ? event.error : new Error(event.message);
-		post({ t: Date.now(), level: "error", text: format([error]), source: "uncaught" });
+		emit("error", [error], "uncaught");
 	});
 
 	window.addEventListener("unhandledrejection", function (event) {
-		var reason = event.reason;
-		post({ t: Date.now(), level: "error", text: format(["Unhandled rejection:", reason]), source: "unhandled-rejection" });
+		emit("error", ["Unhandled rejection:", event.reason], "unhandled-rejection");
 	});
 
-	// The content script acknowledges the shim so it can tell "shim active"
-	// from "shim missing" when the agent asks for console output.
+	// Handshake only — never carries captured output. A port arrives in reply to
+	// requestPort; a ping is the content script announcing itself, and a ping
+	// from an instance we are not connected to means we must reconnect.
 	window.addEventListener("message", function (event) {
 		if (event.source !== window) return;
 		var data = event.data;
-		if (data && data.magic === MAGIC && data.ping === "culiq") {
-			window.postMessage({ magic: MAGIC, pong: true }, "*");
+		if (!data || data.magic !== MAGIC) return;
+		var next = event.ports && event.ports[0];
+		if (next) {
+			if (port && data.nonce !== peer) {
+				resetPeer(data.nonce);
+				return;
+			}
+			if (port) {
+				// A surplus reply to an earlier request — release it, or the
+				// content script keeps a port nothing will ever send on.
+				try {
+					next.close();
+				} catch {
+					// Already gone.
+				}
+				return;
+			}
+			attach(next, data.nonce);
+			return;
 		}
+		if (data.ping === "culiq" && data.nonce !== peer) resetPeer(data.nonce);
 	});
+
+	requestPort();
+	helloTimer = setInterval(requestPort, HELLO_INTERVAL);
 })();

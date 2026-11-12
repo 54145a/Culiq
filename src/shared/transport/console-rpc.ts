@@ -1,7 +1,12 @@
 /** Wire protocol between the MAIN-world console shim, the isolated content
- *  script (window.postMessage hop) and the service worker (runtime message).
- *  Console capture is a push stream, not request/response — so it does not go
- *  through the ContentRequest envelope used by click/type/read_dom. */
+ *  script and the service worker (runtime message). Console capture is a push
+ *  stream, not request/response — so it does not go through the ContentRequest
+ *  envelope used by click/type/read_dom.
+ *
+ *  Entries travel over a MessagePort the content script transfers to the shim.
+ *  Only the handshake uses window.postMessage: a page listener that logs the
+ *  messages it sees must not be able to feed capture traffic back into the
+ *  console, which recursed without end. */
 
 export const CONSOLE_MAGIC = "culiq.console.v1";
 
@@ -17,10 +22,35 @@ export interface ConsoleEntry {
 	source?: "uncaught" | "unhandled-rejection";
 }
 
-/** Message the shim posts onto the page window for the content script. */
-export interface ConsoleWindowMessage {
+/** Lifecycle message on a port, so both ends agree which port is live when the
+ *  handshake races and more than one is offered. */
+export interface ConsolePortLifecycle {
+	magic: typeof CONSOLE_MAGIC;
+	/** The shim settled on this port; the content script releases the others. */
+	ready?: true;
+	/** The shim is abandoning this port (extension reload) and reconnecting. */
+	closed?: true;
+	nonce?: string;
+}
+
+/** Message on the private port: the shim's only way of shipping an entry. */
+export interface ConsolePortMessage {
 	magic: typeof CONSOLE_MAGIC;
 	entry: ConsoleEntry;
+}
+
+/** Handshake on the page's message bus — never carries captured output. */
+export interface ConsoleHandshakeMessage {
+	magic: typeof CONSOLE_MAGIC;
+	/** Shim → content script: "I have no port, send one." */
+	requestPort?: true;
+	/** Content script → shim: "a port rides along in event.ports". */
+	port?: true;
+	/** Content script → shim: "a content script is up; connect to me." */
+	ping?: "culiq";
+	/** Content-script instance id: routes a request to the live instance, so a
+	 *  script orphaned by an extension reload cannot answer for it. */
+	nonce?: string;
 }
 
 /** Message the content script forwards to the service worker. */
@@ -31,7 +61,27 @@ export interface ConsoleRuntimeMessage {
 	entry: ConsoleEntry;
 }
 
-export function isConsoleWindowMessage(value: unknown): value is ConsoleWindowMessage {
+/** Validates a port lifecycle message from the shim. */
+export function isConsolePortLifecycle(value: unknown): value is ConsolePortLifecycle {
+	if (typeof value !== "object" || value === null) return false;
+	const msg = value as { magic?: unknown; ready?: unknown; closed?: unknown };
+	if (msg.magic !== CONSOLE_MAGIC) return false;
+	return msg.ready === true || msg.closed === true;
+}
+
+/** Validates a message arriving on the private console port. */
+export function isConsolePortMessage(value: unknown): value is ConsolePortMessage {
+	return (
+		typeof value === "object" &&
+		value !== null &&
+		(value as { magic?: unknown }).magic === CONSOLE_MAGIC &&
+		typeof (value as { entry?: unknown }).entry === "object" &&
+		(value as { entry?: unknown }).entry !== null
+	);
+}
+
+/** Validates a handshake message on the page's window bus. */
+export function isConsoleHandshakeMessage(value: unknown): value is ConsoleHandshakeMessage {
 	return (
 		typeof value === "object" &&
 		value !== null &&
