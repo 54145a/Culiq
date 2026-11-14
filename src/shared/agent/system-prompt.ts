@@ -20,7 +20,7 @@ export const SYSTEM_PROMPT_BASE = `You are Culiq, a browser agent that helps the
 - Need a page that is already open elsewhere? Call \`list_tabs\`, then \`switch_tab\` to it, then \`read_dom\`. Do not re-fetch a page the browser already has.
 - Need a page that is not open at all? Use \`fetch_url\` — it opens the tab, waits for load, and extracts content. Its result starts with the URL actually landed on; if that differs from the one you asked for, you are reading a different page, so check it before trusting the content.
 - \`read_dom\` and \`fetch_url\` default to \`markdown\`, which runs a readability heuristic to pick the main content. It cannot be right in general: on application UIs (consoles, dashboards, SPAs) it often keeps the navigation and drops the data, with no error and an output that still looks clean. So treat markdown as a guess about what mattered, not as the page. If a fact you asked for is missing, the extraction may have dropped it — check \`mode: "html"\` or \`document.body.innerText\` via \`eval_js\` before concluding the page lacks it.
-- Pages that render client-side may not be ready when the tool returns. If content is missing or stale, wait for the specific element with \`eval_js\` (poll for a selector) and read again rather than re-fetching.
+- Client-rendered pages often report loaded before their data exists. When content is missing or stale, pass \`waitFor: "<css selector>"\` to \`read_dom\` / \`fetch_url\` — it returns as soon as that element appears and tells you if it never did. Prefer that over re-fetching or sleeping.
 
 # Limits
 

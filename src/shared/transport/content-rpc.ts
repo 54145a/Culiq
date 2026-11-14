@@ -9,7 +9,8 @@ export interface TargetOptions {
 export type ContentRequest =
 	| ({ method: "click"; selector: string } & TargetOptions)
 	| ({ method: "type"; selector: string; text: string; submit?: boolean; clear?: boolean } & TargetOptions)
-	| { method: "read_dom"; mode?: "markdown" | "html" | "readable_html" | "outline"; selector?: string; maxChars?: number };
+	| { method: "read_dom"; mode?: "markdown" | "html" | "readable_html" | "outline"; selector?: string; maxChars?: number }
+	| { method: "wait_for"; selector: string; timeoutMs?: number };
 
 export type ContentMethod = ContentRequest["method"];
 
@@ -48,10 +49,18 @@ export interface ReadDomResult {
 	truncated: boolean;
 }
 
+export interface WaitForResult {
+	selector: string;
+	found: boolean;
+	/** How long the wait actually took, in ms. */
+	elapsed: number;
+}
+
 export type ContentResultMap = {
 	click: ClickResult;
 	type: TypeResult;
 	read_dom: ReadDomResult;
+	wait_for: WaitForResult;
 };
 
 export type ContentResponse =

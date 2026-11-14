@@ -9,6 +9,7 @@ import type {
 import Defuddle from "defuddle";
 import { createMarkdownContent } from "defuddle/full";
 import { createSelectorBuilder, resolveTarget } from "./selector";
+import { waitForElement } from "./wait-for";
 
 const HTML_SNIPPET_LIMIT = 240;
 const TEXT_SNIPPET_LIMIT = 200;
@@ -22,6 +23,8 @@ export async function dispatch(request: ContentRequest): Promise<ContentResultMa
 			return type(request);
 		case "read_dom":
 			return readDom(request);
+		case "wait_for":
+			return waitForElement(document, request);
 	}
 }
 

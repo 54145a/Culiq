@@ -71,6 +71,27 @@ export const typeTool: AgentTool = {
 	},
 };
 
+/**
+ * Shared by read_dom and fetch_url: optionally wait for a selector, and report
+ * what happened so a timeout is visible in the result rather than silent.
+ */
+export async function waitBeforeRead(args: Record<string, unknown>): Promise<string> {
+	const waitFor = typeof args.waitFor === "string" ? args.waitFor : undefined;
+	if (!waitFor) return "";
+	const timeoutMs = typeof args.waitTimeoutMs === "number" ? Math.max(0, Math.floor(args.waitTimeoutMs)) : undefined;
+	try {
+		const result = await callContent({
+			method: "wait_for",
+			selector: waitFor,
+			...(timeoutMs !== undefined ? { timeoutMs } : {}),
+		});
+		if (result.found) return `waited: ${waitFor} appeared after ${result.elapsed}ms`;
+		return `waited: ${waitFor} did NOT appear within ${timeoutMs ?? 10000}ms — the page may still be loading, or the selector is wrong. Content below may be incomplete.`;
+	} catch (err) {
+		return `waited: could not wait for ${waitFor} (${err instanceof Error ? err.message : String(err)})`;
+	}
+}
+
 export const readDomTool: AgentTool = {
 	name: "read_dom",
 	description: CAPABILITY_INFO.read_dom.description,
@@ -80,6 +101,8 @@ export const readDomTool: AgentTool = {
 			mode: { type: "string", enum: ["markdown", "html", "readable_html", "outline"], description: "Output mode: 'markdown' (clean Markdown via Defuddle, default), 'html' (raw markup), 'readable_html' (clean HTML via Defuddle), or 'outline' (headings, links, forms with CSS selectors; may be empty on bare pages with no headings/links/controls — use 'markdown' for actual content)." },
 			selector: { type: "string", description: "Optional CSS selector to limit scope." },
 			maxChars: { type: "number", description: "Truncate output to this many chars. Default 8000." },
+			waitFor: { type: "string", description: "CSS selector to wait for before reading, for client-rendered pages whose data arrives after load. Returns as soon as it matches, or after `waitTimeoutMs` (default 10s) — the read still happens on timeout, and the result notes that it never appeared." },
+			waitTimeoutMs: { type: "number", description: "How long to wait for `waitFor`. Default 10000." },
 			tabId: { type: "number", description: "Read from a specific tab instead of the active tab. Used internally; not exposed to agents." },
 		},
 		additionalProperties: false,
@@ -93,6 +116,7 @@ export const readDomTool: AgentTool = {
 			await chrome.tabs.update(targetTabId, { active: true });
 		}
 		try {
+			const waited = await waitBeforeRead(args);
 			const result = await callContent({
 				method: "read_dom",
 				...(args.mode !== undefined ? { mode: args.mode as "markdown" | "html" | "readable_html" | "outline" } : {}),
@@ -101,7 +125,7 @@ export const readDomTool: AgentTool = {
 			});
 			const header = `url: ${result.url}\ntitle: ${result.title}\nmode: ${result.mode} · scope: ${result.scope} · chars: ${result.chars}${result.truncated ? " (truncated)" : ""}`;
 			return {
-				content: [{ type: "text", text: `${header}\n\n${result.content}` }],
+				content: [{ type: "text", text: `${header}${waited ? `\n${waited}` : ""}\n\n${result.content}` }],
 			};
 		} finally {
 			if (targetTabId !== undefined && originalTabId !== undefined) {

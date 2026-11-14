@@ -2,7 +2,7 @@ import { CAPABILITY_INFO } from "@shared/config";
 import { isStandaloneMode, getPopupWindowId } from "@shared/standalone";
 import type { AgentTool, AgentToolResult } from "../../types";
 import { navigateTool } from "./navigate";
-import { readDomTool } from "./dom";
+import { readDomTool, waitBeforeRead } from "./dom";
 
 /** Content types that count as textual (readable) for fetch_url. */
 const TEXTUAL_CONTENT_TYPES = [
@@ -44,6 +44,8 @@ export const fetchUrlTool: AgentTool = {
 			afterLoad: { type: "string", enum: ["close", "open"], description: "Close the tab after reading ('close', one-shot) or leave it open ('open') so follow-up tools can use it. Only applies when newTab is true." },
 			maxChars: { type: "number", description: "Truncate the result to this many chars. Default 200000." },
 			selector: { type: "string", description: "CSS selector: extract only that element's subtree instead of the whole page, e.g. '#main' or 'article'." },
+			waitFor: { type: "string", description: "CSS selector to wait for before extracting, for client-rendered pages whose data arrives after load. Returns as soon as it matches, or after `waitTimeoutMs` (default 10s); extraction still runs on timeout and the result says it never appeared." },
+			waitTimeoutMs: { type: "number", description: "How long to wait for `waitFor`. Default 10000." },
 			probeMime: { type: "boolean", description: "HEAD-probe the URL first and refuse non-textual content types. Default true; set false to fetch anyway." },
 		},
 		required: ["url"],
@@ -92,6 +94,10 @@ export const fetchUrlTool: AgentTool = {
 			? Number(navResult.toolCallId)
 			: (await chrome.tabs.query({ url })).at(-1)?.id;
 
+		// The tab's load event fires before SPA data arrives, so an explicit
+		// selector wait is the only reliable way to read a client-rendered page.
+		const waited = await waitBeforeRead(args);
+
 		// Delegate content extraction to read_dom tool.
 		const selector = typeof args.selector === "string" ? args.selector : undefined;
 		const contentResult = await readDomTool.execute({ mode, maxChars, selector, tabId: targetTabId }, signal);
@@ -123,6 +129,7 @@ export const fetchUrlTool: AgentTool = {
 			if (!line || line.startsWith("url:")) continue;
 			lines.push(line);
 		}
+		if (waited) lines.push(waited);
 		if (afterLoad === "open" && targetTabId !== undefined) lines.push(`tabId: ${targetTabId}`);
 		return { content: [{ type: "text", text: `${lines.join("\n")}\n\n${text}` }] };
 	},
