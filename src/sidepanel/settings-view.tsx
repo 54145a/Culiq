@@ -1,7 +1,6 @@
 import type { ComponentChildren } from "preact";
 import { useEffect, useState } from "preact/hooks";
 import {
-	CAPABILITY_INFO,
 	loadSettings,
 	PROVIDER_DEFAULTS,
 	REASONING_LEVELS,
@@ -302,7 +301,7 @@ function ModelsGroup({ settings, dirty }: { settings: CuliqSettings; dirty: () =
 									code="screenshot"
 									checked={screenshotOn}
 									onToggle={setScreenshot}
-									desc={CAPABILITY_INFO.screenshot.description}
+									desc="Capture the visible viewport as an image (needs a vision model)."
 								/>
 								<Field
 									label="Context window"

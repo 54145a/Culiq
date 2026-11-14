@@ -15,6 +15,10 @@ import { readDomTool, clickTool, typeTool } from "../src/shared/agent/tools/brow
 import { fetchUrlTool } from "../src/shared/agent/tools/browser/fetch-url.ts";
 import { navigateTool } from "../src/shared/agent/tools/browser/navigate.ts";
 import { listTabsTool, switchTabTool, reloadTabTool } from "../src/shared/agent/tools/browser/tabs.ts";
+import { screenshotTool } from "../src/shared/agent/tools/browser/screenshot.ts";
+import { evalJsTool } from "../src/shared/agent/tools/browser/eval-js.ts";
+import { useSkillTool } from "../src/shared/agent/tools/skills/use-skill.ts";
+import { noopTool } from "../src/shared/agent/tools/noop.ts";
 
 
 let pass = 0;
@@ -42,6 +46,10 @@ const tools = [
 	["listTabs", listTabsTool],
 	["switchTab", switchTabTool],
 	["reloadTab", reloadTabTool],
+	["screenshot", screenshotTool],
+	["evalJs", evalJsTool],
+	["useSkill", useSkillTool],
+	["noop", noopTool],
 ];
 
 // Parameters the schema marks as internal are deliberately absent from the
@@ -146,6 +154,33 @@ for (const [name, tool] of tools) {
 		properties: { a: { type: "string" }, added: { type: "number" } },
 	});
 	check("a new schema property shows up without touching the generator", !before.includes("added") && after.includes("added?: number"), after);
+}
+
+
+// ---------------------------------------------------------------------------
+// 5. Tool descriptions live on the tools, not in a second copy
+// ---------------------------------------------------------------------------
+
+{
+	const { CAPABILITIES } = await import("../src/shared/config.ts");
+
+	// Map by each tool's own `name`, not the bridge path used as the tuple key.
+	// The three that need a chrome.* runtime are asserted in their own suites.
+	const coveredElsewhere = new Set(["subtask", "read_console", "sandbox_exec"]);
+	const byName = new Set(tools.map(([, tool]) => tool.name));
+	const missing = CAPABILITIES.filter((cap) => !byName.has(cap) && !coveredElsewhere.has(cap));
+	check("every capability maps to a tool", missing.length === 0, `unmapped: ${missing.join(", ")}`);
+
+	for (const [name, tool] of tools) {
+		check(`${name}: description is present`, typeof tool.description === "string" && tool.description.length > 10, String(tool.description));
+	}
+
+	const seen = new Map();
+	for (const [name, tool] of tools) {
+		const previous = seen.get(tool.description);
+		check(`${name}: description is not a duplicate`, previous === undefined, `same as ${previous}`);
+		seen.set(tool.description, name);
+	}
 }
 
 console.log(`${pass} passed, ${fail} failed`);

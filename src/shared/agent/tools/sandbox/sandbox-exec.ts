@@ -1,5 +1,5 @@
 import type { AgentEvent, AgentTool } from "../../types";
-import { CAPABILITY_INFO, type Capability } from "@shared/config";
+import type { Capability } from "@shared/config";
 import { BRIDGE_SPEC, isPathEnabled } from "./api";
 
 const TIMEOUT_MS = 60_000;
@@ -225,7 +225,7 @@ export function evaluate(signal: AbortSignal, code: string): Promise<SandboxOutc
 
 export const sandboxExecTool: AgentTool = {
 	name: "sandbox_exec",
-	description: CAPABILITY_INFO.sandbox_exec.description,
+	description: "Run JavaScript in a restricted sandbox worker hosted in the panel's hidden iframe. Exposes `sandbox.file(path).text()/.remove()`, `sandbox.dir(path).children()/.remove()/.create()`, `sandbox.write(path, content)`, `sandbox.tree(path)`, and `sandbox.fetch(input, init)` (CORS-free). Top-level helpers take one options object, e.g. `sandbox.click({ selector: \"#submit\" })`, `sandbox.type({ selector, text })`, `sandbox.navigate({ url })`, `sandbox.fetchUrl({ url, mode })`, `sandbox.readDom({ mode })`, `sandbox.evalInTab({ tabId, world, code })`; the positional chrome bridge is `sandbox.chrome.tabs.*` / `sandbox.chrome.windows.*`. Call `sandbox.docs(name)` for the full declarations. No DOM and no direct chrome.* inside the worker; all calls are proxied through the background. Do NOT call multiple sandbox tools concurrently (e.g. via Promise.all) — sandbox tools operate on the same tab and must be called sequentially. For batch operations, write the parallel logic inside the sandbox_exec code itself. State persists within the turn. Top-level await supported; `return X` to send a value back.",
 	parameters: {
 		type: "object",
 		properties: {

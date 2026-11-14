@@ -1,6 +1,5 @@
 import { sliceByTokens } from "tokenx";
 import { getSkill, listSkills } from "@shared/skills";
-import { CAPABILITY_INFO } from "@shared/config";
 import type { AgentTool } from "../../types";
 
 const INDEX_TOKEN_CAP = 8000;
@@ -8,7 +7,7 @@ const DEFAULT_FILE_MAX_CHARS = 8_000;
 
 export const useSkillTool: AgentTool = {
 	name: "use_skill",
-	description: CAPABILITY_INFO.use_skill.description,
+	description: "Access a skill's files (see <available_skills>): omit `file` for the skill index (truncated instructions + file listing), or pass `file` to read a specific file. Skills encode reusable workflows — browse and read files as needed.",
 	parameters: {
 		type: "object",
 		properties: {

@@ -1,5 +1,4 @@
 import { getActiveTab, setTargetTab } from "@shared/transport/tab-rpc";
-import { CAPABILITY_INFO } from "@shared/config";
 import { isStandaloneMode } from "@shared/standalone";
 import type { AgentTool } from "../../types";
 import { waitForTabComplete } from "./wait";
@@ -13,7 +12,7 @@ interface NavigateArgs {
 
 export const navigateTool: AgentTool = {
 	name: "navigate",
-	description: CAPABILITY_INFO.navigate.description,
+	description: "Navigate to a URL. Available via the sandbox bridge. **Requires a `url` parameter**. When the current page is a browser-internal page (chrome://, chrome-extension://), always use `newTab: true`. Waits for the page to load by default (`waitForLoad: true`).",
 	parameters: {
 		type: "object",
 		properties: {

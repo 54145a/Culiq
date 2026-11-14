@@ -1,5 +1,4 @@
 import { getActiveTab } from "@shared/transport/tab-rpc";
-import { CAPABILITY_INFO } from "@shared/config";
 import type { AgentTool } from "../../types";
 import type { EvalWorld } from "@culiq/sandbox";
 
@@ -9,7 +8,7 @@ type RunnerOutcome = { ok: true; kind: string; value: string } | { ok: false; er
 
 export const evalJsTool: AgentTool = {
 	name: "eval_js",
-	description: CAPABILITY_INFO.eval_js.description,
+	description: "Execute JavaScript in the active tab. Always set `world` explicitly: use `world: 'main'` for reverse engineering, page globals, framework internals, or fetch/XHR hooks; use `world: 'isolated'` only for DOM-only operations that do not need page JavaScript state. Use `return X` to send a value back. Top-level await is supported.",
 	parameters: {
 		type: "object",
 		properties: {
@@ -55,8 +54,8 @@ export const evalJsTool: AgentTool = {
 		});
 
 		const results = await Promise.race([exec, timeout]);
-		const first = Array.isArray(results) ? results[0] : undefined;
-		const outcome = (first as { result?: RunnerOutcome } | undefined)?.result;
+		const first: chrome.scripting.InjectionResult<RunnerOutcome> | undefined = Array.isArray(results) ? results[0] : undefined;
+		const outcome = first?.result;
 
 		if (!outcome) {
 			return {
@@ -65,7 +64,7 @@ export const evalJsTool: AgentTool = {
 			};
 		}
 
-		if (!outcome.ok) {
+		if (outcome.ok === false) {
 			return {
 				content: [{ type: "text", text: `world: ${world.toLowerCase()}\nerror:\n${outcome.error}` }],
 				isError: true,

@@ -1,9 +1,8 @@
-import { CAPABILITY_INFO } from "@shared/config";
 import type { AgentTool } from "../types";
 
 export const noopTool: AgentTool = {
 	name: "noop",
-	description: CAPABILITY_INFO.noop.description,
+	description: "Echoes input. For testing only.",
 	parameters: {
 		type: "object",
 		properties: {

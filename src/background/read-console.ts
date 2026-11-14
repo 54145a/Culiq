@@ -1,5 +1,4 @@
 import { findTargetTab } from "@shared/transport/tab-rpc";
-import { CAPABILITY_INFO } from "@shared/config";
 import type { AgentTool } from "@shared/agent/types";
 import { clearConsoleBuffer, readConsoleBuffer } from "./console-buffer";
 import { ensureConsoleShim } from "./console-inject";
@@ -14,7 +13,7 @@ function formatEntry(entry: { t: number; level: string; text: string; source?: s
 
 export const readConsoleTool: AgentTool = {
 	name: "read_console",
-	description: CAPABILITY_INFO.read_console.description,
+	description: "Read the page's console output (log/warn/error/uncaught exceptions) captured since the console hook was installed on that tab. Use it after `navigate`, `click` or `eval_js` to check what a page logged — errors and stack traces land here. `level` filters by severity, `clear` empties the buffer after reading. Entries from before the hook was installed (or from a tab opened before the extension loaded) are not captured.",
 	parameters: {
 		type: "object",
 		properties: {

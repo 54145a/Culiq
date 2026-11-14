@@ -1,10 +1,9 @@
 import { callContent } from "@shared/transport/tab-rpc";
-import { CAPABILITY_INFO } from "@shared/config";
 import type { AgentTool } from "../../types";
 
 export const clickTool: AgentTool = {
 	name: "click",
-	description: CAPABILITY_INFO.click.description,
+	description: "Click the first element matching a CSS selector. Scrolls into view first. If multiple elements match, an error lists all matches so you can use a more specific selector. Obtain selectors from `read_dom` outline mode.",
 	parameters: {
 		type: "object",
 		properties: {
@@ -31,7 +30,7 @@ export const clickTool: AgentTool = {
 
 export const typeTool: AgentTool = {
 	name: "type",
-	description: CAPABILITY_INFO.type.description,
+	description: "Type text into an <input>, <textarea>, or contenteditable element. Set `submit: true` to submit the form (or send Enter) after typing. Obtain selectors from `read_dom` outline mode.",
 	parameters: {
 		type: "object",
 		properties: {
@@ -94,7 +93,7 @@ export async function waitBeforeRead(args: Record<string, unknown>): Promise<str
 
 export const readDomTool: AgentTool = {
 	name: "read_dom",
-	description: CAPABILITY_INFO.read_dom.description,
+	description: "Read page content. Modes: `markdown` (clean Markdown via Defuddle, default), `readable_html` (cleaned HTML via Defuddle), `html` (raw markup; only when attributes matter), `outline` (structural overview with CSS selectors for each element; best when orienting yourself on a new page; may be empty on bare pages with no headings/links/controls — use `markdown` for actual content). Optionally narrow with a CSS selector.",
 	parameters: {
 		type: "object",
 		properties: {

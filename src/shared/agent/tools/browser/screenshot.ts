@@ -1,5 +1,4 @@
 import { getActiveTab } from "@shared/transport/tab-rpc";
-import { CAPABILITY_INFO } from "@shared/config";
 import type { ImageContent } from "@shared/ai/types";
 import type { AgentTool } from "../../types";
 
@@ -136,7 +135,7 @@ export async function captureScreenshotContent(signal?: AbortSignal): Promise<Ca
 
 export const screenshotTool: AgentTool = {
 	name: "screenshot",
-	description: CAPABILITY_INFO.screenshot.description,
+	description: "Capture the active tab's currently visible viewport for visual analysis. Use it for images, canvas, charts, layout, colors, or visual state; prefer `read_dom` for text and structure. Scroll and capture again to inspect another area.",
 	parameters: {
 		type: "object",
 		properties: {},

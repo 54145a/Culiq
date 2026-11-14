@@ -5,7 +5,7 @@ import { getSkill, listEnabledSkills } from "@shared/skills";
 import { closeSandbox, setSandboxContext } from "@shared/agent/tools/sandbox";
 import { ensureCustomToolsLoaded, refreshCustomTools, syncBuiltinTools } from "@shared/custom-tools";
 import { runSubagent } from "@shared/agent/subagent";
-import { CAPABILITY_INFO, loadSettings, resolveModelId, type Capability } from "@shared/config";
+import { CAPABILITIES, loadSettings, resolveModelId, type Capability } from "@shared/config";
 import { closeMcp, createMcpTools } from "@shared/mcp";
 import { callContent, findTargetTab, isProtectedUrl, setPanelWindow, setTargetTab } from "@shared/transport/tab-rpc";
 import { captureScreenshotContent } from "@shared/agent/tools/browser/screenshot";
@@ -171,7 +171,7 @@ async function handleChat(msg: Extract<PanelToBg, { type: "chat_send" }>, send: 
 		// (including every sandbox-exposed tool) except `screenshot`, which is
 		// opt-in per vision model via the model's enabled list.
 		const modelCaps = settings.modelCapabilities[model.id]?.enabledCapabilities ?? [];
-		const enabled = new Set<Capability>(Object.keys(CAPABILITY_INFO) as Capability[]);
+		const enabled = new Set<Capability>(CAPABILITIES);
 		if (!modelCaps.includes("screenshot")) enabled.delete("screenshot");
 
 		try {

@@ -1,11 +1,10 @@
 import { getActiveTab, setTargetTab } from "@shared/transport/tab-rpc";
-import { CAPABILITY_INFO } from "@shared/config";
 import type { AgentTool } from "../../types";
 import { waitForTabComplete } from "./wait";
 
 export const listTabsTool: AgentTool = {
 	name: "list_tabs",
-	description: CAPABILITY_INFO.list_tabs.description,
+	description: "List open browser tabs (id, url, title, active state). Use when the task spans multiple tabs.",
 	parameters: {
 		type: "object",
 		properties: {
@@ -32,7 +31,7 @@ export const listTabsTool: AgentTool = {
 
 export const switchTabTool: AgentTool = {
 	name: "switch_tab",
-	description: CAPABILITY_INFO.switch_tab.description,
+	description: "Activate a tab by id from `list_tabs` and focus its window; subsequent tools operate on that tab.",
 	parameters: {
 		type: "object",
 		properties: {
@@ -62,7 +61,7 @@ export const switchTabTool: AgentTool = {
 
 export const reloadTabTool: AgentTool = {
 	name: "reload_tab",
-	description: CAPABILITY_INFO.reload_tab.description,
+	description: "Reload a tab (default the active tab); `bypassCache: true` forces a hard reload.",
 	parameters: {
 		type: "object",
 		properties: {
