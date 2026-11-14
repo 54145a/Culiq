@@ -26,8 +26,25 @@ Commit locally at the end of every round of changes — do not leave a batch of 
 
 - TypeScript strict, Preact for UI, Vite for bundling
 - MV3 Chrome/Firefox extension
-- No comments unless asked
 - Reuse existing patterns before writing new code
+
+## Code should explain itself
+
+Write code that reads without a manual. Comments are for what the code cannot say on its own — a non-obvious reason, a constraint imposed from outside, a trap that looks correct but is not. They are not for restating what the next line does.
+
+- Prefer a clear name or a small function over a comment describing intent.
+- Never write a comment that paraphrases the code (`// increment the counter`).
+- Keep the comments that carry information the reader cannot recover from the code: why a workaround exists, which external behaviour forced a design, what silently breaks if this changes.
+- When a comment goes stale, delete or fix it — a wrong comment is worse than none.
+
+## Scripts must be type-checked
+
+`scripts/**` is included in `pnpm check` via `scripts/tsconfig.json` (`checkJs` is on). Do not silence it.
+
+- Never add `// @ts-nocheck`. Fix the type instead.
+- Plain `.js`/`.mjs` is fine; annotate with JSDoc (`@type`, `@param`, `@returns`) rather than converting the file to TypeScript.
+- Cast deliberately at the boundary — `/** @type {any} */ (value)` for fixtures, DOM stubs and partial mocks — instead of loosening the whole file.
+- A cast that hides a real bug defeats the point; if the checker is complaining about production code, the production types are usually wrong.
 
 ## Architecture (agent must know)
 
