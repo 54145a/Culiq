@@ -197,7 +197,6 @@ async function handleChat(msg: Extract<PanelToBg, { type: "chat_send" }>, send: 
 			const systemPrompt = getSystemPrompt({
 				skills,
 				sandboxEnabled: enabled.has("sandbox_exec"),
-				tools: allTools,
 			});
 
 			// Append the send-time context (current page / open tabs), the

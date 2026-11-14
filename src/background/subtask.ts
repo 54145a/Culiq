@@ -42,7 +42,7 @@ export const subtaskTool: AgentTool = {
 			(tool) => !tool.custom && tool.name !== "subtask" && tool.name !== "sandbox_exec",
 		);
 		const subtaskId = `subtask-${crypto.randomUUID().slice(0, 8)}`;
-		const text = await runSubagent(task, tools, getSystemPrompt({ tools }), signal, maxTurns, subtaskId, emit, signal ? turnModels.get(signal) : undefined);
+		const text = await runSubagent(task, tools, getSystemPrompt({}), signal, maxTurns, subtaskId, emit, signal ? turnModels.get(signal) : undefined);
 		return { content: [{ type: "text", text }] };
 	},
 };
