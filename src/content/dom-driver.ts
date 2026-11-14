@@ -8,6 +8,7 @@ import type {
 } from "@shared/transport/content-rpc";
 import Defuddle from "defuddle";
 import { createMarkdownContent } from "defuddle/full";
+import { createSelectorBuilder, resolveTarget } from "./selector";
 
 const HTML_SNIPPET_LIMIT = 240;
 const TEXT_SNIPPET_LIMIT = 200;
@@ -24,59 +25,8 @@ export async function dispatch(request: ContentRequest): Promise<ContentResultMa
 	}
 }
 
-/**
- * Narrow a selector's matches down to the one the agent meant.
- *
- * CSS-in-JS pages reuse hashed class names across unrelated elements, so a
- * selector taken straight from `read_dom` can match many nodes. Rather than
- * forcing the agent to invent a more specific selector (which it cannot do
- * reliably), let it disambiguate by visible text or position.
- */
-function resolveTarget(
-	selector: string,
-	opts: { targetText?: string; index?: number },
-): { el: Element; nodes: Element[] } {
-	const nodes = safeQueryAll(selector);
-	if (nodes.length === 0) throw new Error(`No element matches selector: ${selector}`);
-
-	if (opts.targetText !== undefined) {
-		const needle = opts.targetText.trim().toLowerCase();
-		const hits = nodes.filter((n) => (n.textContent ?? "").trim().toLowerCase().includes(needle));
-		if (hits.length === 1) return { el: hits[0], nodes };
-		if (hits.length === 0) {
-			const seen = nodes.slice(0, 10).map((n) => `- ${trim(n.textContent ?? "", 80)}`).join("\n");
-			throw new Error(`Selector "${selector}" matched ${nodes.length} elements, none containing text "${opts.targetText}". Visible texts:\n${seen}`);
-		}
-		throw new Error(
-			`Selector "${selector}" matched ${hits.length} elements containing text "${opts.targetText}". Add index:\n${hits
-				.slice(0, 10)
-				.map((n, i) => `[${i}] ${trim(n.textContent ?? "", 80)}`)
-				.join("\n")}`,
-		);
-	}
-
-	if (opts.index !== undefined) {
-		const i = Math.floor(opts.index);
-		if (i < 0 || i >= nodes.length) {
-			throw new Error(`index ${i} is out of range: selector "${selector}" matched ${nodes.length} elements.`);
-		}
-		return { el: nodes[i], nodes };
-	}
-
-	if (nodes.length > 1) {
-		const lines = nodes.slice(0, 10).map((n, i) => {
-			const m = summarize(n);
-			return `[${i}] <${m.tagName}${m.id ? `#${CSS.escape(m.id)}` : ""}${m.classes.length ? `.${m.classes.map(CSS.escape).join(".")}` : ""}>${m.text ? ` — ${m.text}` : ""}`;
-		});
-		throw new Error(
-			`Selector "${selector}" matched ${nodes.length} elements. Pass \`targetText\` to pick by visible text, or \`index\` to pick by position:\n${lines.join("\n")}`,
-		);
-	}
-	return { el: nodes[0], nodes };
-}
-
 function click(req: Extract<ContentRequest, { method: "click" }>): ClickResult {
-	const { el } = resolveTarget(req.selector, { targetText: req.targetText, index: req.index });
+	const { el } = resolveTarget(document, req.selector, { targetText: req.targetText, index: req.index });
 	scrollIntoCenter(el);
 	const target = el as HTMLElement;
 	if (typeof target.click !== "function") {
@@ -87,7 +37,7 @@ function click(req: Extract<ContentRequest, { method: "click" }>): ClickResult {
 }
 
 function type(req: Extract<ContentRequest, { method: "type" }>): TypeResult {
-	const { el } = resolveTarget(req.selector, { targetText: req.targetText, index: req.index });
+	const { el } = resolveTarget(document, req.selector, { targetText: req.targetText, index: req.index });
 	scrollIntoCenter(el);
 
 	let finalValue = "";
@@ -236,80 +186,8 @@ function submitForm(el: HTMLInputElement | HTMLTextAreaElement): boolean {
 	return false;
 }
 
-/** Selector → match count, so repeated lookups during one outline walk stay cheap. */
-const selectorCounts = new Map<string, number>();
-
-function countMatches(selector: string): number {
-	const cached = selectorCounts.get(selector);
-	if (cached !== undefined) return cached;
-	let count: number;
-	try {
-		count = document.querySelectorAll(selector).length;
-	} catch {
-		count = -1;
-	}
-	selectorCounts.set(selector, count);
-	return count;
-}
-
-/** A selector is usable only when it resolves to this element and nothing else. */
-function isUnique(selector: string, el: Element): boolean {
-	return countMatches(selector) === 1 && document.querySelector(selector) === el;
-}
-
-/**
- * A CSS selector that matches exactly this element.
- *
- * Short forms (`#id`, `tag.class`) are preferred but only returned when they are
- * actually unique. CSS-in-JS pages reuse hashed class names across unrelated
- * elements, so a class-based selector can match a dozen siblings — handing that
- * to the agent makes every `click` fail with "matched N elements" even though it
- * followed the instruction to take selectors from the outline.
- *
- * When the short form is ambiguous, keep the element's own class in the path
- * (it still narrows the tree) and add `:nth-of-type` only where siblings of the
- * same tag force it, walking up until the path is unique.
- */
-function cssSelector(el: Element): string {
-	const tag = el.tagName.toLowerCase();
-	if (el.id) {
-		const byId = `${tag}#${CSS.escape(el.id)}`;
-		if (isUnique(byId, el)) return byId;
-	}
-	const classes = Array.from(el.classList).map(CSS.escape);
-	const ownClass = classes.length > 0 ? `.${classes.join(".")}` : "";
-	if (ownClass && isUnique(`${tag}${ownClass}`, el)) return `${tag}${ownClass}`;
-
-	const parts: string[] = [];
-	let cur: Element | null = el;
-	while (cur && cur !== document.documentElement) {
-		const name = cur.tagName.toLowerCase();
-		if (cur !== el && cur.id) {
-			const anchor = `${name}#${CSS.escape(cur.id)}`;
-			if (isUnique(anchor, cur)) {
-				parts.unshift(anchor);
-				break;
-			}
-		}
-		// Keep the target's own class: it is the most stable part of the path.
-		const seg = cur === el ? `${name}${ownClass}` : name;
-		const parent: HTMLElement | null = cur.parentElement;
-		if (!parent) {
-			parts.unshift(seg);
-			break;
-		}
-		const tagName = cur.tagName;
-		const sameTag = Array.from(parent.children).filter((c: Element) => c.tagName === tagName);
-		parts.unshift(sameTag.length > 1 ? `${seg}:nth-of-type(${sameTag.indexOf(cur) + 1})` : seg);
-		const candidate = parts.join(" > ");
-		if (isUnique(candidate, el)) return candidate;
-		cur = parent;
-	}
-	return parts.join(" > ");
-}
-
 function outline(root: Element, depth: number): string {
-	selectorCounts.clear();
+	const { cssSelector } = createSelectorBuilder(document);
 	const lines: string[] = [];
 	const INTERESTING = new Set([
 		"H1",
