@@ -107,14 +107,23 @@ export const fetchUrlTool: AgentTool = {
 			chrome.tabs.remove(targetTabId).catch(() => {});
 		}
 
-		// Return the content, stripping the readDomTool metadata header.
+		// Keep read_dom's metadata header. The landed URL is not always the
+		// requested one (SPA routing, redirects, login walls), and without it the
+		// model cannot tell it is reading a different page than it asked for.
 		const textBlock = contentResult.content[0];
 		const raw = textBlock && "text" in textBlock ? textBlock.text : "";
 		const headerEnd = raw.indexOf("\n\n");
+		const header = headerEnd >= 0 ? raw.slice(0, headerEnd) : "";
 		const text = headerEnd >= 0 ? raw.slice(headerEnd + 2) : raw;
-		if (afterLoad === "open") {
-			return { content: [{ type: "text", text: `fetched: ${url}\n\n${text}${targetTabId ? `\ntabId: ${targetTabId}` : ""}` }] };
+
+		const landed = /^url: (.+)$/m.exec(header)?.[1]?.trim();
+		const lines = [`fetched: ${url}`];
+		if (landed && landed !== url) lines.push(`landed: ${landed} — the page redirected or routed elsewhere; this content is from that URL`);
+		for (const line of header.split("\n")) {
+			if (!line || line.startsWith("url:")) continue;
+			lines.push(line);
 		}
-		return { content: [{ type: "text", text: `fetched: ${url}\n\n${text}` }] };
+		if (afterLoad === "open" && targetTabId !== undefined) lines.push(`tabId: ${targetTabId}`);
+		return { content: [{ type: "text", text: `${lines.join("\n")}\n\n${text}` }] };
 	},
 };
