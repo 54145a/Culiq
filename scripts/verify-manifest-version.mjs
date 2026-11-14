@@ -1,4 +1,3 @@
-// @ts-nocheck
 /**
  * Release guard: the built manifest version must match the release tag.
  * Run: node scripts/verify-manifest-version.mjs <chrome|firefox> <expected version>

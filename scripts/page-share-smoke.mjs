@@ -1,4 +1,3 @@
-// @ts-nocheck
 /**
  * Smoke test for the "page + screenshot" context mode's message plumbing:
  * a user message may now carry an image block, and it must survive the AI SDK
@@ -24,7 +23,8 @@ const expect = (label, actual, want) => {
 	}
 };
 
-const IMAGE = { type: "image", mediaType: "image/webp", encoding: "base64", data: "AAAA" };
+/** @type {import("../src/shared/ai/types.ts").ImageContent} */
+const IMAGE = /** @type {any} */ ({ type: "image", mediaType: "image/webp", encoding: "base64", data: "AAAA" });
 
 // 1. A plain string user turn still becomes a single text part.
 expect("string user content", userContentToSdkParts("hello"), [{ type: "text", text: "hello" }]);
@@ -49,16 +49,18 @@ expect("empty user content", userContentToSdkParts(""), []);
 
 // 4. pruneOldImages only rewrites tool results, so the send-time image in a user
 // turn is never replaced by the "omitted" note.
+/** @type {import("../src/shared/ai/types.ts").Message} */
 const sharedUserMessage = { role: "user", content: [{ type: "text", text: "look" }, IMAGE] };
 const pruned = pruneOldImages([sharedUserMessage]);
-expect("prune keeps user image", pruned[0].content.some((c) => c.type === "image"), true);
+expect("prune keeps user image", /** @type {any} */ (pruned[0].content).some((c) => c.type === "image"), true);
 
 // 5. An image-only user turn contributes no title text.
 expect("image-only turn yields no title", deriveTitle([{ role: "user", content: [IMAGE] }]), "New session");
 
 // 6. The token estimate follows the base64 payload: 9600 base64 chars decode to
 // 7200 bytes, and this endpoint bills roughly one token per byte.
-const sized = (base64Chars) => ({ type: "image", mediaType: "image/webp", encoding: "base64", data: "A".repeat(base64Chars) });
+/** @type {(base64Chars: number) => import("../src/shared/ai/types.ts").ImageContent} */
+const sized = (base64Chars) => /** @type {any} */ ({ type: "image", mediaType: "image/webp", encoding: "base64", data: "A".repeat(base64Chars) });
 expect("estimate tracks payload size", estimateImageTokens(sized(9600)), 7200);
 expect("estimate ignores media type", estimateImageTokens(sized(4000)), 3000);
 

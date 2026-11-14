@@ -1,4 +1,3 @@
-// @ts-nocheck
 /**
  * Repro: drive the REAL @ai-sdk/react Chat class with a mock transport that
  * emits the exact UIMessageChunk sequence Culiq's ExtensionChatTransport
@@ -31,11 +30,14 @@ async function run(label, chunks) {
 	for (const m of chat.messages) {
 		console.log(`message ${m.id} [${m.role}]`);
 		for (const p of m.parts) {
-			console.log(`  - ${p.type}${p.toolCallId ? ` id=${p.toolCallId}` : ""} state=${p.state ?? ""}`);
+			// Parts are a discriminated union; this script only needs the fields
+			// that tool parts carry, which the base type does not expose.
+			const part = /** @type {any} */ (p);
+			console.log(`  - ${part.type}${part.toolCallId ? ` id=${part.toolCallId}` : ""} state=${part.state ?? ""}`);
 		}
 	}
 	const toolParts = chat.messages.flatMap((m) => m.parts).filter((p) => p.type.startsWith("tool-"));
-	const ids = toolParts.map((p) => p.toolCallId);
+	const ids = toolParts.map((p) => /** @type {any} */ (p).toolCallId);
 	const dupes = ids.filter((id, i) => ids.indexOf(id) !== i);
 	console.log(dupes.length ? `!!! DUPLICATED toolCallIds: ${[...new Set(dupes)].join(", ")}` : "no duplicated toolCallIds");
 }
@@ -145,7 +147,7 @@ const shotChunk = agentEventToChunk({
 		],
 	},
 });
-const shotOutput = shotChunk?.output;
+const shotOutput = /** @type {any} */ (shotChunk)?.output;
 const shotOk =
 	shotOutput &&
 	typeof shotOutput === "object" &&
@@ -163,7 +165,7 @@ const errChunk = agentEventToChunk({
 	isError: true,
 	result: { content: [{ type: "text", text: "capture failed" }] },
 });
-if (errChunk.type !== "tool-output-error" || errChunk.errorText !== "capture failed") {
+if (/** @type {any} */ (errChunk).type !== "tool-output-error" || /** @type {any} */ (errChunk).errorText !== "capture failed") {
 	console.log(`!!! BAD error chunk: ${JSON.stringify(errChunk)}`);
 	process.exitCode = 1;
 }
@@ -206,16 +208,17 @@ console.log(`\n=== tool output consumers ===\n${okContent ? "OK: text for displa
 //    before/after pair is a real workflow), older ones become a note. A real
 //    session spent 94% of its input tokens re-sending one image.
 const { pruneOldImages, OMITTED_IMAGE_NOTE, KEPT_IMAGES } = await import("../src/shared/ai/history.ts");
+/** @type {(data: string) => any} */
 const img = (data) => ({ type: "image", mediaType: "image/webp", encoding: "base64", data });
-const pruned = pruneOldImages([
+const pruned = pruneOldImages(/** @type {any} */ ([
 	{ role: "toolResult", toolCallId: "s1", content: [{ type: "text", text: "first" }, img("AAAA")] },
 	{ role: "assistant", content: [{ type: "text", text: "looked" }] },
 	{ role: "toolResult", toolCallId: "t1", content: [{ type: "text", text: "plain result" }] },
 	{ role: "toolResult", toolCallId: "s2", content: [{ type: "text", text: "second" }, img("BBBB")] },
 	{ role: "toolResult", toolCallId: "s3", content: [{ type: "text", text: "third" }, img("CCCC")] },
 	{ role: "toolResult", toolCallId: "s4", content: [{ type: "text", text: "fourth" }, img("DDDD")] },
-]);
-const images = pruned.flatMap((m) => (m.role === "toolResult" ? m.content.filter((c) => c.type === "image") : []));
+]));
+const images = pruned.flatMap((m) => (m.role === "toolResult" ? /** @type {any[]} */ (m.content).filter((c) => c.type === "image") : []));
 const oldestResult = pruned[0];
 const plainResult = pruned[2];
 const pruneOk =
@@ -223,16 +226,16 @@ const pruneOk =
 	images.length === 3 &&
 	images.map((c) => c.data).join(",") === "BBBB,CCCC,DDDD" &&
 	// the pruned image keeps the surviving text and gains the note
-	oldestResult.content.some((c) => c.type === "text" && c.text === "first") &&
-	oldestResult.content.some((c) => c.type === "text" && c.text === OMITTED_IMAGE_NOTE) &&
+	/** @type {any[]} */ (oldestResult.content).some((c) => c.type === "text" && c.text === "first") &&
+	/** @type {any[]} */ (oldestResult.content).some((c) => c.type === "text" && c.text === OMITTED_IMAGE_NOTE) &&
 	plainResult.content.length === 1 &&
-	plainResult.content[0].text === "plain result";
+	/** @type {any} */ (plainResult.content[0]).text === "plain result";
 if (!pruneOk) {
 	console.log(`!!! BAD image pruning: ${JSON.stringify(pruned)}`);
 	process.exitCode = 1;
 }
-const untouched = pruneOldImages([{ role: "toolResult", toolCallId: "s1", content: [img("AAAA")] }]);
-if (untouched[0].content.some((c) => c.type === "text")) {
+const untouched = pruneOldImages(/** @type {any} */ ([{ role: "toolResult", toolCallId: "s1", content: [img("AAAA")] }]));
+if (/** @type {any[]} */ (untouched[0].content).some((c) => c.type === "text")) {
 	console.log("!!! BAD pruning under the limit");
 	process.exitCode = 1;
 }

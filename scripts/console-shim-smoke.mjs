@@ -1,4 +1,3 @@
-// @ts-nocheck
 /**
  * Smoke test for the page-side console capture (public/console-shim.js).
  *

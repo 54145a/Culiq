@@ -1,4 +1,3 @@
-// @ts-nocheck
 /**
  * Smoke test for waitForElement (src/content/wait-for.ts).
  *
@@ -28,7 +27,7 @@ const check = (label, ok, detail = "") => {
 function makeDoc() {
 	let present = new Set();
 	const observers = [];
-	globalThis.MutationObserver = class {
+	globalThis.MutationObserver = /** @type {any} */ (class {
 		constructor(cb) {
 			this.cb = cb;
 			this.connected = false;
@@ -40,8 +39,8 @@ function makeDoc() {
 		disconnect() {
 			this.connected = false;
 		}
-	};
-	return {
+	});
+	return /** @type {any} */ ({
 		documentElement: {},
 		querySelector(sel) {
 			if (sel === ":::bad") throw new Error("not a valid selector");
@@ -54,7 +53,7 @@ function makeDoc() {
 		get observerCount() {
 			return observers.filter((o) => o.connected).length;
 		},
-	};
+	});
 }
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));

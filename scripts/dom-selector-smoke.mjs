@@ -1,4 +1,3 @@
-// @ts-nocheck
 /**
  * Smoke test for outline selector generation and click/type disambiguation
  * (src/content/selector.ts).
@@ -29,6 +28,11 @@ const check = (label, ok, detail = "") => {
 // `tag`, `tag#id`, `tag.c1.c2`, `tag:nth-of-type(n)`, and `a > b` chains.
 // ---------------------------------------------------------------------------
 
+/**
+ * @param {string} tag
+ * @param {{ id?: string, classes?: string[], text?: string }} [opts]
+ * @returns {any}
+ */
 function makeEl(tag, { id = "", classes = [], text = "" } = {}) {
 	const el = {
 		tagName: tag.toUpperCase(),
@@ -96,6 +100,12 @@ function matchChain(el, chain) {
 	return true;
 }
 
+/**
+ * A partial Document: only the members the selector code touches. Callers cast,
+ * because the point of the stub is that it is not a real DOM.
+ * @param {any} root
+ * @returns {any}
+ */
 function makeDoc(root) {
 	const all = () => {
 		const out = [];
@@ -117,7 +127,7 @@ function makeDoc(root) {
 }
 
 // The module uses the global CSS.escape; provide it for Node.
-globalThis.CSS = { escape: (s) => String(s).replace(/[^\w-]/g, (c) => `\\${c}`) };
+globalThis.CSS = /** @type {any} */ ({ escape: (s) => String(s).replace(/[^\w-]/g, (c) => `\\${c}`) });
 
 // ---------------------------------------------------------------------------
 // Fixture shaped like the Alibaba console that exposed the bug
@@ -195,13 +205,13 @@ function alibabaConsole() {
 	const shared = "a.sc-CB-brCFrO.CB-eKhFDN";
 
 	const byText = resolveTarget(doc, shared, { targetText: "云服务器 ECS" });
-	check("targetText picks the intended element", byText.el === links[1], `picked ${byText.el._ownText}`);
+	check("targetText picks the intended element", byText.el === links[1], `picked ${/** @type {any} */ (byText.el)._ownText}`);
 
 	const byTextLoose = resolveTarget(doc, shared, { targetText: "ecs" });
-	check("targetText is case-insensitive and substring-based", byTextLoose.el === links[1], `picked ${byTextLoose.el._ownText}`);
+	check("targetText is case-insensitive and substring-based", byTextLoose.el === links[1], `picked ${/** @type {any} */ (byTextLoose.el)._ownText}`);
 
 	const byIndex = resolveTarget(doc, shared, { index: 2 });
-	check("index picks by position", byIndex.el === links[2], `picked ${byIndex.el._ownText}`);
+	check("index picks by position", byIndex.el === links[2], `picked ${/** @type {any} */ (byIndex.el)._ownText}`);
 
 	const catchErr = (fn) => {
 		try {
