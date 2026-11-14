@@ -156,6 +156,8 @@ nav button[aria-selected="true"] {
 	display: none;
 	flex-direction: column;
 	min-height: 0;
+	/* Positioning context for overlays (e.g. #jump-to-latest). */
+	position: relative;
 }
 
 .view[data-active="true"] {
@@ -228,6 +230,28 @@ body[data-popup-active="true"] #view-popup-hint {
 #export-session:disabled {
 	opacity: 0.5;
 	cursor: default;
+}
+
+/* Floats over the transcript's bottom edge, so appearing/disappearing never
+ * shifts the layout the user is reading. */
+#jump-to-latest {
+	position: absolute;
+	bottom: 96px;
+	left: 50%;
+	transform: translateX(-50%);
+	z-index: 2;
+	padding: 4px 12px;
+	font-size: 0.78rem;
+	border: 1px solid color-mix(in srgb, currentColor 25%, transparent);
+	border-radius: 999px;
+	background: Canvas;
+	color: inherit;
+	cursor: pointer;
+	box-shadow: 0 2px 8px rgb(0 0 0 / 18%);
+}
+
+#jump-to-latest:hover {
+	background: color-mix(in srgb, currentColor 10%, Canvas);
 }
 
 #log {

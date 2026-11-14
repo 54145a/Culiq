@@ -46,6 +46,9 @@ const TOOL_CHEVRON =
 const TOOL_BODY =
 	"mt-[6px] max-h-[240px] overflow-auto whitespace-pre-wrap break-words rounded-[4px] bg-current/[5%] px-[8px] py-[6px] text-current/85";
 
+/** How close to the bottom still counts as "following the stream". */
+const STICK_THRESHOLD_PX = 24;
+
 /** Grow the composer textarea to fit its content, up to the CSS max-height. */
 function autosizeInput(el: HTMLTextAreaElement): void {
 	el.style.height = "auto";
@@ -662,9 +665,35 @@ export function ChatView({ transport, chatTransport }: { transport: ChatTranspor
 		void persistCurrent();
 	}, [status, messages]);
 
+	// Auto-scroll only follows content while the user is already at the bottom.
+	// Streaming updates the message list on every chunk, so an unconditional
+	// scroll pinned the view to the bottom and made it impossible to read back
+	// through earlier output while a turn was still running.
+	const stickToBottom = useRef(true);
+	const [showJump, setShowJump] = useState(false);
+
 	useEffect(() => {
 		const el = logRef.current;
-		if (el) el.scrollTop = el.scrollHeight;
+		if (!el) return;
+		const onScroll = () => {
+			const distance = el.scrollHeight - el.scrollTop - el.clientHeight;
+			stickToBottom.current = distance <= STICK_THRESHOLD_PX;
+			if (stickToBottom.current) setShowJump(false);
+		};
+		el.addEventListener("scroll", onScroll, { passive: true });
+		return () => el.removeEventListener("scroll", onScroll);
+	}, []);
+
+	useEffect(() => {
+		const el = logRef.current;
+		if (!el) return;
+		if (stickToBottom.current) {
+			el.scrollTop = el.scrollHeight;
+			return;
+		}
+		// Content kept arriving while the user was reading history — offer a
+		// one-click way back to the live output instead of yanking the view.
+		setShowJump(true);
 	}, [messages, notices]);
 
 	useEffect(() => {
@@ -672,6 +701,15 @@ export function ChatView({ transport, chatTransport }: { transport: ChatTranspor
 	}, [status]);
 
 	const busy = status === "streaming" || status === "submitted";
+
+	// Sending is an explicit "show me the answer": jump back to the bottom even
+	// if the user had scrolled up to read history.
+	const jumpToBottom = useCallback(() => {
+		stickToBottom.current = true;
+		setShowJump(false);
+		const el = logRef.current;
+		if (el) el.scrollTop = el.scrollHeight;
+	}, []);
 
 	const handleSubmit = useCallback((text: string) => {
 		if (!modelId) {
@@ -698,7 +736,8 @@ export function ChatView({ transport, chatTransport }: { transport: ChatTranspor
 		void sendMessage({ text });
 		setContextMode("none");
 		setEnabledSkills([]);
-	}, [sendMessage, contextMode, chatTransport, customTools, enabledTools, reasoning, editingId, setMessages, enabledSkills, modelId, addNotice]);
+		jumpToBottom();
+	}, [sendMessage, contextMode, chatTransport, customTools, enabledTools, reasoning, editingId, setMessages, enabledSkills, modelId, addNotice, jumpToBottom]);
 
 	const handleStop = useCallback(() => { void stop(); }, [stop]);
 
@@ -778,6 +817,11 @@ export function ChatView({ transport, chatTransport }: { transport: ChatTranspor
 					</li>
 				))}
 			</ul>
+			{showJump && (
+				<button id="jump-to-latest" type="button" onClick={jumpToBottom} title="Scroll to the newest output">
+					↓ Latest
+				</button>
+			)}
 			<div className="context-row">
 				<label className="context-field">
 					<span>Context</span>
