@@ -63,9 +63,14 @@ export type ContentResultMap = {
 	wait_for: WaitForResult;
 };
 
-export type ContentResponse =
-	| { ok: true; method: ContentMethod; result: ContentResultMap[ContentMethod] }
-	| { ok: false; method: ContentMethod | "unknown"; error: string };
+/** Success carries the result for the request's own method; failure carries text. */
+export type ContentSuccess<M extends ContentMethod> = { ok: true; method: M; result: ContentResultMap[M] };
+export type ContentFailure = { ok: false; method: ContentMethod | "unknown"; error: string };
+export type ContentResponse = ContentSuccess<ContentMethod> | ContentFailure;
+
+export function isContentFailure(value: ContentResponse): value is ContentFailure {
+	return value.ok === false;
+}
 
 export const CONTENT_ENVELOPE_MAGIC = "culiq.content.rpc";
 

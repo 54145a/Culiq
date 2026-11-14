@@ -7,6 +7,7 @@ import { useSkillTool } from "../skills/use-skill";
 import { listTabsTool, switchTabTool, reloadTabTool } from "../browser/tabs";
 import { readText, listDirEntries, write, remove, createDir, stat, readBytes, writeBytes } from "@shared/opfs";
 import { optionalOpts, optsOf, requireNumber, requireString } from "./options";
+import { signatureFromParameters } from "./signature";
 
 /**
  * Single source of truth for the sandbox's extension bridge. Each entry
@@ -24,10 +25,16 @@ export interface BridgeSpecEntry {
 	invoke: (args: unknown[], ctx: SandboxCtx) => Promise<unknown>;
 	/** Internal bridge (called via proxy, not directly by agent). Excluded from docs and shims. */
 	internal?: boolean;
+	/** Tool whose JSON-schema `parameters` generate the documented signature. */
+	paramsFrom?: { parameters: Record<string, unknown> };
 }
 
-function bridge(description: string, invoke: BridgeSpecEntry["invoke"]): BridgeSpecEntry {
-	return { description, invoke };
+function bridge(
+	description: string,
+	invoke: BridgeSpecEntry["invoke"],
+	paramsFrom?: BridgeSpecEntry["paramsFrom"],
+): BridgeSpecEntry {
+	return { description, invoke, ...(paramsFrom ? { paramsFrom } : {}) };
 }
 
 function internalBridge(description: string, invoke: BridgeSpecEntry["invoke"]): BridgeSpecEntry {
@@ -105,43 +112,66 @@ export const BRIDGE_SPEC: Record<string, BridgeSpecEntry> = {
 			const opts = optsOf(args, "evalInAllFrames");
 			return evalInAllFrames(requireNumber(opts, "tabId", "evalInAllFrames"), opts.world === "main" ? "MAIN" : "ISOLATED", requireString(opts, "code", "evalInAllFrames"));
 		}),
-	readDom: bridge("Read the active page's DOM (identical to the read_dom tool). Options: { mode?, selector?, maxChars? }.",
-		(args) => readDomTool.execute(optionalOpts(args, "readDom") as never).then(toolText)),
-	click: bridge("Click an element on the active page (identical to the click tool). Options: { selector, targetText?, index? }. When the selector matches several elements, pass `targetText` (visible text) or `index` (0-based) to pick one; without either it errors and lists the matches.",
+	readDom: bridge(
+		"Read the active page's DOM (identical to the read_dom tool).",
+		(args) => readDomTool.execute(optionalOpts(args, "readDom") as never).then(toolText),
+		readDomTool,
+	),
+	click: bridge(
+		"Click an element on the active page (identical to the click tool). When the selector matches several elements, pass `targetText` or `index` to pick one; without either it errors and lists the matches.",
 		(args) => {
 			const opts = optsOf(args, "click");
 			return clickTool.execute({ ...opts, selector: requireString(opts, "selector", "click") } as never).then(toolText);
-		}),
-	type: bridge("Type text into an input on the active page (identical to the type tool). Options: { selector, text, targetText?, index?, submit?, clear? }. `text` is what gets typed; `targetText`/`index` disambiguate when the selector matches several elements.",
+		},
+		clickTool,
+	),
+	type: bridge(
+		"Type text into an input on the active page (identical to the type tool). `text` is what gets typed; `targetText`/`index` disambiguate when the selector matches several elements.",
 		(args) => {
 			const opts = optsOf(args, "type");
 			return typeTool.execute({ ...opts, selector: requireString(opts, "selector", "type"), text: requireString(opts, "text", "type") } as never).then(toolText);
-		}),
-	navigate: bridge("Navigate to a URL on the active tab or a new tab (identical to the navigate tool). Options: { url, newTab?, waitForLoad? }.",
+		},
+		typeTool,
+	),
+	navigate: bridge(
+		"Navigate to a URL on the active tab or a new tab (identical to the navigate tool).",
 		(args) => {
 			const opts = optsOf(args, "navigate");
 			return navigateTool.execute({ ...opts, url: requireString(opts, "url", "navigate") } as never).then(toolText);
-		}),
+		},
+		navigateTool,
+	),
 	useSkill: bridge(
-		"Access a skill's index or a file within it (identical to the `use_skill` tool). Options: { name, file?, maxChars? }. Omit `file` for the index, or set `file` (e.g. 'SKILL.md') to read it. `maxChars` truncates file content.",
+		"Access a skill's index or a file within it (identical to the `use_skill` tool). Omit `file` for the index, or set `file` (e.g. 'SKILL.md') to read it.",
 		(args) => {
 			const opts = optsOf(args, "useSkill");
 			return useSkillTool.execute({ ...opts, name: requireString(opts, "name", "useSkill") } as never).then(toolText);
-		}),
+		},
+		useSkillTool,
+	),
 	fetchUrl: bridge(
-		"Fetch a URL, load it in a tab, and extract readable content (identical to the `fetch_url` tool). Options: { url, mode?, maxChars?, selector? }. Returns the extracted text. Default mode is 'markdown'.",
+		"Fetch a URL, load it in a tab, and extract readable content (identical to the `fetch_url` tool).",
 		(args) => {
 			const opts = optsOf(args, "fetchUrl");
 			return fetchUrlTool.execute({ ...opts, url: requireString(opts, "url", "fetchUrl") } as never).then(toolText);
-		}),
-	listTabs: bridge("List open tabs (id, url, title, active state), excluding internal chrome:// URLs (identical to the `list_tabs` tool). Options: { max? }.",
-		(args) => listTabsTool.execute(optionalOpts(args, "listTabs") as never).then(toolText)),
-	switchTab: bridge("Activate a tab by id and focus its window (identical to the `switch_tab` tool). Options: { tabId }.",
+		},
+		fetchUrlTool,
+	),
+	listTabs: bridge(
+		"List open tabs (id, url, title, active state), excluding internal chrome:// URLs (identical to the `list_tabs` tool).",
+		(args) => listTabsTool.execute(optionalOpts(args, "listTabs") as never).then(toolText),
+		listTabsTool,
+	),
+	switchTab: bridge(
+		"Activate a tab by id and focus its window (identical to the `switch_tab` tool).",
 		(args) => {
 			const opts = optsOf(args, "switchTab");
 			return switchTabTool.execute({ ...opts, tabId: requireNumber(opts, "tabId", "switchTab") } as never).then(toolText);
-		}),
-	reloadTab: bridge("Reload a tab (defaults to the active tab); optional `bypassCache` (identical to the `reload_tab` tool). Options: { tabId?, bypassCache? }.",
+		},
+		switchTabTool,
+	),
+	reloadTab: bridge(
+		"Reload a tab (defaults to the active tab); optional `bypassCache` (identical to the `reload_tab` tool).",
 		(args) => {
 			const opts = optionalOpts(args, "reloadTab");
 			const tabId = opts.tabId === undefined ? {} : { tabId: requireNumber(opts, "tabId", "reloadTab") };
@@ -328,28 +358,27 @@ export function generateSandboxShims(): string {
 }
 
 /**
- * Real signatures of the top-level helpers, mirroring
- * `packages/culiq-sandbox/sandbox.d.ts`. Namespace members keep positional
- * arguments (they mirror the chrome.* APIs), so they stay generic.
+ * Signatures for helpers that are not thin wrappers over an AgentTool, so there
+ * is no JSON schema to derive them from. Anything backed by a tool gets its
+ * signature generated from that tool's `parameters` instead — see
+ * `signatureFromParameters` — so adding a parameter cannot leave the docs stale.
  */
-const TOP_LEVEL_SIGNATURES: Record<string, string> = {
+const MANUAL_SIGNATURES: Record<string, string> = {
 	tree: "tree(path?: string): Promise<string>",
 	dataUrl: "dataUrl(path: string, mime: string): Promise<string | null>",
 	fetch: "fetch(input: string, init?: unknown): Promise<SandboxResponse>",
 	evalInTab: 'evalInTab(options: { tabId: number; world?: "isolated" | "main"; code: string }): Promise<string>',
 	evalInAllFrames: 'evalInAllFrames(options: { tabId: number; world?: "isolated" | "main"; code: string }): Promise<string>',
-	readDom: "readDom(options?: { mode?: ReadDomMode; selector?: string; maxChars?: number }): Promise<string>",
-	click: "click(options: { selector: string; index?: number }): Promise<string>",
-	type: "type(options: { selector: string; text: string; submit?: boolean; clear?: boolean }): Promise<string>",
-	navigate: "navigate(options: { url: string; newTab?: boolean; waitForLoad?: boolean }): Promise<string>",
-	useSkill: "useSkill(options: { name: string; file?: string; maxChars?: number }): Promise<string>",
-	fetchUrl: "fetchUrl(options: { url: string; mode?: ReadDomMode; maxChars?: number; selector?: string }): Promise<string>",
-	listTabs: "listTabs(options?: { max?: number }): Promise<string>",
-	switchTab: "switchTab(options: { tabId: number }): Promise<string>",
-	reloadTab: "reloadTab(options?: { tabId?: number; bypassCache?: boolean }): Promise<string>",
 	subtask: "subtask(options: { task: string }): Promise<string>",
 	docs: "docs(options?: { name?: string }): Promise<string>",
 };
+
+/** Signature for a top-level bridge: derived from its tool when it has one. */
+function topLevelSignature(path: string): string {
+	const entry = BRIDGE_SPEC[path];
+	if (entry?.paramsFrom) return signatureFromParameters(path, entry.paramsFrom.parameters);
+	return MANUAL_SIGNATURES[path] ?? `${path}(...args: unknown[]): Promise<unknown>`;
+}
 
 /** Compact .d.ts appended to the system prompt when the sandbox is enabled. */
 export function generateSandboxDts(): string {
@@ -375,7 +404,7 @@ export function generateSandboxDts(): string {
 	for (const path of Object.keys(BRIDGE_SPEC)) {
 		if (path.includes(".")) continue;
 		out.push(`  // ${BRIDGE_SPEC[path].description}`);
-		out.push(`  ${TOP_LEVEL_SIGNATURES[path] ?? `${path}(...args: unknown[]): Promise<unknown>`}`);
+		out.push(`  ${topLevelSignature(path)}`);
 	}
 	out.push("};");
 	return out.join("\n");
@@ -402,9 +431,8 @@ export function sandboxDocs(name: string): string {
 		return out.join("\n");
 	}
 
-	const signature = TOP_LEVEL_SIGNATURES[name];
-	if (signature && BRIDGE_SPEC[name]) {
-		return `// ${BRIDGE_SPEC[name].description}\n${signature};`;
+	if (BRIDGE_SPEC[name]) {
+		return `// ${BRIDGE_SPEC[name].description}\n${topLevelSignature(name)};`;
 	}
 
 	return `Unknown API: ${name}. Available: ${Object.keys(BRIDGE_SPEC).join(", ")}`;

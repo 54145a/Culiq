@@ -3,6 +3,7 @@ import {
 	type ContentRequest,
 	type ContentResponse,
 	type ContentResultMap,
+	isContentFailure,
 } from "@shared/transport/content-rpc";
 
 const RPC_TIMEOUT_MS = 15_000;
@@ -104,7 +105,7 @@ export async function callContent<R extends ContentRequest>(
 
 	try {
 		const response = await Promise.race([sendPromise, timeout]);
-		if (!response.ok) throw new Error(response.error);
+		if (isContentFailure(response)) throw new Error(response.error);
 		return response.result as ContentResultMap[R["method"]];
 	} catch (err) {
 		// If "Receiving end does not exist", inject content script and retry once
@@ -118,7 +119,7 @@ export async function callContent<R extends ContentRequest>(
 				});
 				await new Promise((r) => setTimeout(r, 100));
 			}
-			const retry = await Promise.race([
+			const retry: ContentResponse = await Promise.race([
 				new Promise<ContentResponse>((resolve, reject) => {
 					chrome.tabs.sendMessage(tab.id as number, envelope, (response) => {
 						const lastErr = chrome.runtime.lastError;
@@ -131,7 +132,7 @@ export async function callContent<R extends ContentRequest>(
 					setTimeout(() => reject(new Error("Content script did not respond after injection")), RPC_TIMEOUT_MS),
 				),
 			]);
-			if (!retry.ok) throw new Error(retry.error);
+			if (isContentFailure(retry)) throw new Error(retry.error);
 			return retry.result as ContentResultMap[R["method"]];
 		}
 		throw err;

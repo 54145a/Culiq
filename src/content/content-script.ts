@@ -18,7 +18,7 @@ chrome.runtime.onMessage.addListener((message: unknown, _sender, sendResponse: (
 	void (async () => {
 		try {
 			const result = await dispatch(envelope.request);
-			sendResponse({ ok: true, method: envelope.request.method, result });
+			sendResponse({ ok: true, method: envelope.request.method, result } as ContentResponse);
 		} catch (err) {
 			sendResponse({
 				ok: false,
