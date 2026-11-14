@@ -9,13 +9,20 @@ export const clickTool: AgentTool = {
 		type: "object",
 		properties: {
 			selector: { type: "string", description: "CSS selector. Obtain from `read_dom` outline mode — do not guess." },
+			targetText: { type: "string", description: "Disambiguate when the selector matches several elements: pick the one whose visible text contains this string." },
+			index: { type: "number", description: "Disambiguate by position (0-based) among the selector's matches, when `targetText` is not given." },
 		},
 		required: ["selector"],
 		additionalProperties: false,
 	},
 	async execute(args) {
 		const selector = String(args.selector);
-		const result = await callContent({ method: "click", selector });
+		const result = await callContent({
+			method: "click",
+			selector,
+			...(args.targetText !== undefined ? { targetText: String(args.targetText) } : {}),
+			...(args.index !== undefined ? { index: Number(args.index) } : {}),
+		});
 		const el = result.target;
 		const desc = `<${el.tagName}${el.id ? `#${el.id}` : ""}${el.classes.length ? `.${el.classes.slice(0, 3).join(".")}` : ""}>${el.text ? ` — ${el.text}` : ""}`;
 		return { content: [{ type: "text", text: `clicked: ${desc}` }] };
@@ -30,6 +37,8 @@ export const typeTool: AgentTool = {
 		properties: {
 			selector: { type: "string", description: "CSS selector. Obtain from `read_dom` outline mode — do not guess." },
 			text: { type: "string", description: "Text to type." },
+			targetText: { type: "string", description: "Disambiguate when the selector matches several elements: pick the one whose visible text contains this string." },
+			index: { type: "number", description: "Disambiguate by position (0-based) among the selector's matches, when `targetText` is not given." },
 			submit: { type: "boolean", description: "Submit the form (or press Enter) after typing. Default false." },
 			clear: { type: "boolean", description: "Clear existing value first. Default true." },
 		},
@@ -43,6 +52,8 @@ export const typeTool: AgentTool = {
 			method: "type",
 			selector,
 			text,
+			...(args.targetText !== undefined ? { targetText: String(args.targetText) } : {}),
+			...(args.index !== undefined ? { index: Number(args.index) } : {}),
 			...(args.submit !== undefined ? { submit: Boolean(args.submit) } : {}),
 			...(args.clear !== undefined ? { clear: Boolean(args.clear) } : {}),
 		});

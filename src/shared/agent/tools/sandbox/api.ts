@@ -107,12 +107,12 @@ export const BRIDGE_SPEC: Record<string, BridgeSpecEntry> = {
 		}),
 	readDom: bridge("Read the active page's DOM (identical to the read_dom tool). Options: { mode?, selector?, maxChars? }.",
 		(args) => readDomTool.execute(optionalOpts(args, "readDom") as never).then(toolText)),
-	click: bridge("Click an element on the active page (identical to the click tool). Options: { selector, index? }. If multiple elements match, returns an error listing all matches.",
+	click: bridge("Click an element on the active page (identical to the click tool). Options: { selector, targetText?, index? }. When the selector matches several elements, pass `targetText` (visible text) or `index` (0-based) to pick one; without either it errors and lists the matches.",
 		(args) => {
 			const opts = optsOf(args, "click");
 			return clickTool.execute({ ...opts, selector: requireString(opts, "selector", "click") } as never).then(toolText);
 		}),
-	type: bridge("Type text into an input on the active page (identical to the type tool). Options: { selector, text, submit?, clear? }.",
+	type: bridge("Type text into an input on the active page (identical to the type tool). Options: { selector, text, targetText?, index?, submit?, clear? }. `text` is what gets typed; `targetText`/`index` disambiguate when the selector matches several elements.",
 		(args) => {
 			const opts = optsOf(args, "type");
 			return typeTool.execute({ ...opts, selector: requireString(opts, "selector", "type"), text: requireString(opts, "text", "type") } as never).then(toolText);

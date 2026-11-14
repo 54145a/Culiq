@@ -1,6 +1,14 @@
+/** How to pick one element when a selector matches several. */
+export interface TargetOptions {
+	/** Pick the match whose visible text contains this string (case-insensitive). */
+	targetText?: string;
+	/** Pick the Nth match (0-based) when no `targetText` is given. */
+	index?: number;
+}
+
 export type ContentRequest =
-	| { method: "click"; selector: string }
-	| { method: "type"; selector: string; text: string; submit?: boolean; clear?: boolean }
+	| ({ method: "click"; selector: string } & TargetOptions)
+	| ({ method: "type"; selector: string; text: string; submit?: boolean; clear?: boolean } & TargetOptions)
 	| { method: "read_dom"; mode?: "markdown" | "html" | "readable_html" | "outline"; selector?: string; maxChars?: number };
 
 export type ContentMethod = ContentRequest["method"];
