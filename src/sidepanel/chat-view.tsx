@@ -641,12 +641,20 @@ function ToolCardView({ toolName, part, hideOutput }: { toolName: string; part: 
 function UsageBadge({ data }: { data: { input: number; output: number; cache?: number; totalIn?: number; totalOut?: number; totalCache?: number } }) {
 	// `cache` is a subset of `input` (tokens the provider served from its
 	// prompt cache); shown only when > 0 so providers that don't report it
-	// stay clean.
-	const cachedIn = data.cache ? t("usage_cached", [formatTokens(data.cache)]) : "";
-	const parts = [`${t("usage_input", [formatTokens(data.input)])}${cachedIn}`, t("usage_output", [formatTokens(data.output)])];
+	// stay clean. Cached and uncached counts are separate messages rather than a
+	// shared suffix: a fragment concatenated onto another message cannot be
+	// reordered by a translation, and its leading space is punctuation the
+	// translator would have to preserve blind.
+	const input = data.cache
+		? t("usage_input_cached", [formatTokens(data.input), formatTokens(data.cache)])
+		: t("usage_input", [formatTokens(data.input)]);
+	const parts = [input, t("usage_output", [formatTokens(data.output)])];
 	if (data.totalIn !== undefined && data.totalOut !== undefined) {
-		const cachedTotal = data.totalCache ? t("usage_cached", [formatTokens(data.totalCache)]) : "";
-		parts.push(t("usage_cumulative", [formatTokens(data.totalIn), cachedTotal, formatTokens(data.totalOut)]));
+		parts.push(
+			data.totalCache
+				? t("usage_cumulative_cached", [formatTokens(data.totalIn), formatTokens(data.totalCache), formatTokens(data.totalOut)])
+				: t("usage_cumulative", [formatTokens(data.totalIn), formatTokens(data.totalOut)]),
+		);
 	}
 	return <span className="mt-[2px] block py-[2px] text-[0.72rem] text-current/50">{parts.join(" · ")}</span>;
 }

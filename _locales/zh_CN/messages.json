@@ -575,14 +575,17 @@
 	"tool_label_use_skill": {
 		"message": "读取技能的说明和文件。"
 	},
-	"usage_cached": {
-		"message": "（$1 命中缓存）"
-	},
 	"usage_cumulative": {
-		"message": "累计：输入 $1$2 · 输出 $3"
+		"message": "累计：输入 $1 · 输出 $2"
+	},
+	"usage_cumulative_cached": {
+		"message": "累计：输入 $1（$2 命中缓存） · 输出 $3"
 	},
 	"usage_input": {
 		"message": "输入 $1"
+	},
+	"usage_input_cached": {
+		"message": "输入 $1（$2 命中缓存）"
 	},
 	"usage_output": {
 		"message": "输出 $1"

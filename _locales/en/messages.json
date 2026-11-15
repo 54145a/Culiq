@@ -575,14 +575,17 @@
 	"tool_label_use_skill": {
 		"message": "Read a skill's instructions and files."
 	},
-	"usage_cached": {
-		"message": " ($1 cached)"
-	},
 	"usage_cumulative": {
-		"message": "cumulative: $1 in$2 · $3 out"
+		"message": "cumulative: $1 in · $2 out"
+	},
+	"usage_cumulative_cached": {
+		"message": "cumulative: $1 in ($2 cached) · $3 out"
 	},
 	"usage_input": {
 		"message": "$1 in"
+	},
+	"usage_input_cached": {
+		"message": "$1 in ($2 cached)"
 	},
 	"usage_output": {
 		"message": "$1 out"
