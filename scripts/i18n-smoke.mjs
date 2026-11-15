@@ -71,21 +71,78 @@ for (const locale of localeNames) {
 	check(`${locale}: has no unknown keys`, extra.length === 0, `extra: ${extra.slice(0, 8).join(", ")}`);
 }
 
-// 4. Placeholders must be contiguous from $1 and identical across locales — a
-//    `$2` without `$1` renders literally, and a dropped placeholder silently loses
-//    the count the sentence is about.
-const placeholdersOf = (text) => [...new Set([...text.matchAll(/\$(\d)/g)].map((m) => m[1]))].map(Number).sort((a, b) => a - b);
-const isContiguous = (nums) => nums.every((n, i) => n === i + 1);
+// 4. Placeholders must survive Chrome's own parser.
+//
+// The catalog is not a format string in the JS sense. Chrome scans `$...$` and
+// treats the enclosed text as a variable name, requiring ASCII [0-9A-Za-z_@] and
+// a declared placeholder to resolve it — see ReplaceVariables in
+// extensions/common/message_bundle.cc. A name it cannot resolve fails the whole
+// locale with "Variable $x$ used but not defined", and Chrome then refuses to
+// load the extension.
+//
+// This is not the regex intuition: `$1$2` is not two placeholders but one pair
+// enclosing "1", which fails. The original `cumulative: $1 in$2` only passed
+// because " in" between the dollars is not a valid name, so Chrome skipped it.
+// Any wording change could have made the same bug appear in English.
+const isValidName = (n) => n.length > 0 && [...n].every((c) => /[0-9A-Za-z_@]/.test(c));
 
+/** Chrome's error for a message, or null. Mirrors ReplaceVariables with no declared placeholders. */
+function chromePlaceholderError(message) {
+	let beg = 0;
+	for (;;) {
+		const b = message.indexOf("$", beg);
+		if (b === -1) return null;
+		beg = b + 1;
+		if (beg >= message.length) return null;
+		const e = message.indexOf("$", beg);
+		if (e === -1) return null;
+		const name = message.slice(beg, e);
+		if (!isValidName(name)) continue;
+		return `Variable $${name}$ used but not defined.`;
+	}
+}
+
+/** Every `$...$` pair Chrome would treat as a variable name. */
+function chromePlaceholderNames(message) {
+	const names = [];
+	let beg = 0;
+	for (;;) {
+		const b = message.indexOf("$", beg);
+		if (b === -1) return names;
+		beg = b + 1;
+		if (beg >= message.length) return names;
+		const e = message.indexOf("$", beg);
+		if (e === -1) return names;
+		const name = message.slice(beg, e);
+		if (isValidName(name)) names.push(name);
+	}
+}
+
+for (const locale of localeNames) {
+	const catalog = readJson(`_locales/${locale}/messages.json`);
+	for (const [key, entry] of Object.entries(catalog)) {
+		const err = chromePlaceholderError(entry.message);
+		check(`${locale}/${key}: Chrome accepts the message`, err === null, `${err ?? ""} ${JSON.stringify(entry.message)}`);
+	}
+}
+
+// Every substitution the code passes must be consumed by a `$n$` pair, and every
+// pair must have a substitution — otherwise a number renders literally or is
+// silently dropped. Positions come from Chrome's pairing, not a regex.
 for (const [key, entry] of Object.entries(en)) {
-	const nums = placeholdersOf(entry.message);
-	check(`en/${key}: placeholders are contiguous`, isContiguous(nums), nums.join(","));
+	const positions = chromePlaceholderNames(entry.message).map((n) => Number(n));
+	const sequential = positions.every((n, i) => n === i + 1);
+	check(`en/${key}: placeholders are $1..$n in order`, sequential, positions.join(","));
 	for (const locale of localeNames) {
 		if (locale === manifest.default_locale) continue;
 		const other = readJson(`_locales/${locale}/messages.json`)[key];
 		if (!other) continue;
-		const otherNums = placeholdersOf(other.message);
-		check(`${locale}/${key}: keeps the same placeholders`, otherNums.join(",") === nums.join(","), `en=${nums.join(",")} ${locale}=${otherNums.join(",")}`);
+		const otherPositions = chromePlaceholderNames(other.message).map((n) => Number(n));
+		check(
+			`${locale}/${key}: keeps the same placeholders`,
+			otherPositions.join(",") === positions.join(","),
+			`en=${positions.join(",")} ${locale}=${otherPositions.join(",")}`,
+		);
 	}
 }
 
