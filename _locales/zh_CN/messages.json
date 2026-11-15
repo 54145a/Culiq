@@ -266,12 +266,6 @@
 	"settings_disable_model": {
 		"message": "禁用模型"
 	},
-	"settings_download_skill": {
-		"message": "从当前标签页下载技能"
-	},
-	"settings_download_skill_title": {
-		"message": "如果当前标签页是 ClawHub 技能页面（clawhub.ai/<owner>/skills/<slug>），下载该技能的 zip 压缩包。"
-	},
 	"settings_enable": {
 		"message": "启用"
 	},
@@ -290,9 +284,6 @@
 	"settings_err_dir_picker": {
 		"message": "此浏览器不支持目录选择器。"
 	},
-	"settings_err_downloads": {
-		"message": "下载 API 不可用。"
-	},
 	"settings_err_dup_server": {
 		"message": "名为「$1」的服务器已存在。"
 	},
@@ -304,12 +295,6 @@
 	},
 	"settings_err_no_active_tab": {
 		"message": "没有活动标签页的 URL。"
-	},
-	"settings_err_no_tab_url": {
-		"message": "无法读取当前标签页的 URL。"
-	},
-	"settings_err_not_clawhub": {
-		"message": "不是 ClawHub 技能页面（应为 clawhub.ai/<owner>/skills/<slug>）。"
 	},
 	"settings_err_not_tool_package": {
 		"message": "$1 中没有找到 culiq-tool.js（这是一个 Culiq 工具包吗？）"
@@ -402,7 +387,7 @@
 		"message": "技能"
 	},
 	"settings_skills_hint": {
-		"message": "技能打包了可复用的说明和可选的脚本文件（AgentSkills 格式：一个包含 SKILL.md 的文件夹，其 frontmatter 中有 name 和 description）。脚本可以是任何语言，仅作为参考导入 —— 不会被执行。可以导入文件夹，也可以在 ClawHub 技能页面下载技能的 zip（然后解压导入）。请把第三方技能视为不可信的代码。"
+		"message": "技能打包了可复用的说明和可选的脚本文件（AgentSkills 格式：一个包含 SKILL.md 的文件夹，其 frontmatter 中有 name 和 description）。脚本可以是任何语言，仅作为参考导入 —— 不会被执行。请把第三方技能视为不可信的代码。"
 	},
 	"settings_skills_note": {
 		"message": "技能仅作参考。若需要可执行、带类型、可分发的能力，请使用「自定义工具」（用 @culiq/sandbox 构建，可从 npm 或文件夹安装）—— 见上方的自定义工具部分。"
@@ -412,9 +397,6 @@
 	},
 	"settings_status_connected": {
 		"message": "$1：已连接（$2），$3 个工具"
-	},
-	"settings_status_downloading": {
-		"message": "正在下载 $1（#$2）"
 	},
 	"settings_status_failed": {
 		"message": "$1：$2"

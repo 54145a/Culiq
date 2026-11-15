@@ -94,10 +94,7 @@ pnpm run build         # 同时产出 dist-chrome/ 和 dist-firefox/
 - **Trigger at (% of context window)** —— 触发压缩的比例，默认 70%
 - **Keep recent turns verbatim** —— 压缩时保留的最近完整轮次，默认 4
 
-**Skills**：在 **Settings → Skills** 中管理技能。扩展默认不内置任何技能。导入方式：
-
-- **Import skill folder…** —— 从本地选择包含 `SKILL.md`（AgentSkills 格式，frontmatter 需含 `name` 与 `description`）和可选脚本文件的文件夹导入，脚本语言不限。
-- **Download skill from current tab** —— 若当前标签页是 ClawHub 技能页（`clawhub.ai/<owner>/skills/<slug>`），下载该技能的 zip 到本地，解压后可用上面的文件夹导入安装。
+**Skills**：在 **Settings → Skills** 中管理技能。扩展默认不内置任何技能。**Import skill folder…** 从本地选择包含 `SKILL.md`（AgentSkills 格式，frontmatter 需含 `name` 与 `description`）和可选脚本文件的文件夹导入，脚本语言不限。
 
 用户技能可单独启用 / 禁用或删除。导入的脚本暂不执行，仅随 `use_skill` 逐文件提供给模型参考；如需对技能文件施加修改（打补丁、写内容），模型可通过 `sandbox_exec` 的 `sandbox.write` 直接读写 OPFS（如 `sandbox.write("skills/<name>/SKILL.md", content)`）。第三方技能视为未信任代码，导入前请先审阅。
 

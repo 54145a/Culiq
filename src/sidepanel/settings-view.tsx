@@ -447,40 +447,6 @@ function SkillsGroup() {
 		}
 	};
 
-	const onClawhub = async () => {
-		if (!chrome.downloads?.download) {
-			fail(t("settings_err_downloads"));
-			return;
-		}
-		let tabUrl: string | undefined;
-		try {
-			const [tab] = await chrome.tabs.query({ active: true, lastFocusedWindow: true });
-			tabUrl = tab?.url;
-		} catch (err) {
-			failErr(err);
-			return;
-		}
-		if (!tabUrl) {
-			fail(t("settings_err_no_tab_url"));
-			return;
-		}
-		const slug = parseClawHubSlug(tabUrl);
-		if (!slug) {
-			fail(t("settings_err_not_clawhub"));
-			return;
-		}
-		try {
-			const downloadId = await chrome.downloads.download({
-				url: `https://clawhub.ai/api/v1/download?slug=${encodeURIComponent(slug)}`,
-				filename: `${slug}.zip`,
-				conflictAction: "uniquify",
-			});
-			ok(t("settings_status_downloading", [`${slug}.zip`, String(downloadId)]));
-		} catch (err) {
-			failErr(err);
-		}
-	};
-
 	const onToggle = async (name: string, enabled: boolean) => {
 		await setSkillEnabled(name, enabled);
 		await refresh();
@@ -500,13 +466,6 @@ function SkillsGroup() {
 				<StatusLine status={status} />
 				<button type="button" onClick={() => void onImport()}>
 					{t("settings_import_skill")}
-				</button>
-				<button
-					type="button"
-					title={t("settings_download_skill_title")}
-					onClick={() => void onClawhub()}
-				>
-					{t("settings_download_skill")}
 				</button>
 			</div>
 			<div className={LIST}>
@@ -542,24 +501,6 @@ function SkillsGroup() {
 			</div>
 		</details>
 	);
-}
-
-/** Parse the skill slug from a ClawHub skill page URL (`clawhub.ai/<owner>/skills/<slug>`). */
-function parseClawHubSlug(url: string): string | null {
-	let parsed: URL;
-	try {
-		parsed = new URL(url);
-	} catch {
-		return null;
-	}
-	if (!/^clawhub\.ai$/i.test(parsed.hostname)) return null;
-	const match = /\/skills\/([^/?#]+)\/?$/.exec(parsed.pathname);
-	if (!match) return null;
-	try {
-		return decodeURIComponent(match[1]);
-	} catch {
-		return null;
-	}
 }
 
 function McpServersGroup() {

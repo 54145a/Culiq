@@ -96,10 +96,7 @@ Fill in the API key, adjust the base URL or Model ID as needed, and Save. OpenAI
 - **Trigger at (% of context window)** — the ratio that triggers compression, default 70%
 - **Keep recent turns verbatim** — complete recent turns kept when compressing, default 4
 
-**Skills**: manage skills in **Settings → Skills**. The extension ships with no built-in skills. Import options:
-
-- **Import skill folder…** — select a local folder containing `SKILL.md` (AgentSkills format; frontmatter requires `name` and `description`) and optional script files; scripts may be in any language.
-- **Download skill from current tab** — if the active tab is a ClawHub skill page (`clawhub.ai/<owner>/skills/<slug>`), download the skill's zip locally, then unzip and import it with the folder import above.
+**Skills**: manage skills in **Settings → Skills**. The extension ships with no built-in skills. **Import skill folder…** selects a local folder containing `SKILL.md` (AgentSkills format; frontmatter requires `name` and `description`) and optional script files; scripts may be in any language.
 
 User skills can be enabled / disabled or deleted individually. Imported scripts are not executed and are surfaced to the model for reference only via `use_skill`; to modify skill files (patch, write content), the model can read/write OPFS directly through `sandbox_exec`'s `sandbox.write` (e.g. `sandbox.write("skills/<name>/SKILL.md", content)`). Treat third-party skills as untrusted code and review them before importing.
 

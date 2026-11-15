@@ -266,12 +266,6 @@
 	"settings_disable_model": {
 		"message": "Disable model"
 	},
-	"settings_download_skill": {
-		"message": "Download skill from current tab"
-	},
-	"settings_download_skill_title": {
-		"message": "If the active tab is a ClawHub skill page (clawhub.ai/<owner>/skills/<slug>), download the skill's zip archive."
-	},
 	"settings_enable": {
 		"message": "enable"
 	},
@@ -290,9 +284,6 @@
 	"settings_err_dir_picker": {
 		"message": "Directory picker is not supported in this browser."
 	},
-	"settings_err_downloads": {
-		"message": "Downloads API is not available."
-	},
 	"settings_err_dup_server": {
 		"message": "A server named \"$1\" already exists."
 	},
@@ -304,12 +295,6 @@
 	},
 	"settings_err_no_active_tab": {
 		"message": "No active tab URL."
-	},
-	"settings_err_no_tab_url": {
-		"message": "Could not read the active tab URL."
-	},
-	"settings_err_not_clawhub": {
-		"message": "Not a ClawHub skill page (expected clawhub.ai/<owner>/skills/<slug>)."
 	},
 	"settings_err_not_tool_package": {
 		"message": "culiq-tool.js not found in $1 (is this a Culiq tool package?)"
@@ -402,7 +387,7 @@
 		"message": "Skills"
 	},
 	"settings_skills_hint": {
-		"message": "Skills bundle reusable instructions and optional script files (AgentSkills format: a folder with SKILL.md whose frontmatter has name and description). Scripts may be in any language and are imported for reference only — they are not executed. Import a folder, or download a skill's zip from a ClawHub skill page (then unzip and import it). Treat third-party skills as untrusted code."
+		"message": "Skills bundle reusable instructions and optional script files (AgentSkills format: a folder with SKILL.md whose frontmatter has name and description). Scripts may be in any language and are imported for reference only — they are not executed. Treat third-party skills as untrusted code."
 	},
 	"settings_skills_note": {
 		"message": "Skills are reference-only. For executable, typed, distributable capabilities, use Custom tools (built with @culiq/sandbox, installed from npm or a folder) — see the Custom tools section above."
@@ -412,9 +397,6 @@
 	},
 	"settings_status_connected": {
 		"message": "$1: connected ($2), $3 tools"
-	},
-	"settings_status_downloading": {
-		"message": "downloading $1 (#$2)"
 	},
 	"settings_status_failed": {
 		"message": "$1: $2"
