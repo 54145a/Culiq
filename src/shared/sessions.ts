@@ -104,6 +104,13 @@ export function newSession(messages: Message[] = []): Session {
 	};
 }
 
+/**
+ * Title for a conversation, taken from its first user turn.
+ *
+ * Untitled sessions get an empty string rather than placeholder copy: the title
+ * is persisted and reused in export filenames, so a literal "New session" would
+ * freeze the language the session was created in. The UI localizes the empty case.
+ */
 export function deriveTitle(messages: Message[]): string {
 	for (const m of messages) {
 		if (m.role !== "user") continue;
@@ -112,19 +119,6 @@ export function deriveTitle(messages: Message[]): string {
 		if (trimmed.length === 0) continue;
 		return trimmed.length > TITLE_MAX ? `${trimmed.slice(0, TITLE_MAX)}…` : trimmed;
 	}
-	return "New session";
+	return "";
 }
 
-export function formatRelativeTime(ts: number): string {
-	const delta = Date.now() - ts;
-	const sec = Math.floor(delta / 1000);
-	if (sec < 60) return "just now";
-	const min = Math.floor(sec / 60);
-	if (min < 60) return `${min} min ago`;
-	const hr = Math.floor(min / 60);
-	if (hr < 24) return `${hr} hr ago`;
-	const day = Math.floor(hr / 24);
-	if (day < 7) return `${day} day${day === 1 ? "" : "s"} ago`;
-	const date = new Date(ts);
-	return date.toLocaleDateString();
-}

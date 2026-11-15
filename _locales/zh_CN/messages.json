@@ -155,6 +155,45 @@
 	"reasoning_off": {
 		"message": "关闭"
 	},
+	"sessions_busy": {
+		"message": "正在生成回复。完成前无法切换会话。"
+	},
+	"sessions_count_one": {
+		"message": "$1 个会话"
+	},
+	"sessions_count_other": {
+		"message": "$1 个会话"
+	},
+	"sessions_delete_aria": {
+		"message": "删除会话 $1"
+	},
+	"sessions_delete_confirm": {
+		"message": "删除会话「$1」？\n\n此操作无法撤销。"
+	},
+	"sessions_delete_title": {
+		"message": "删除会话"
+	},
+	"sessions_empty": {
+		"message": "在「对话」中发送一条消息，即可创建第一个会话。"
+	},
+	"sessions_new": {
+		"message": "+ 新建会话"
+	},
+	"sessions_new_title": {
+		"message": "开始一段新对话"
+	},
+	"sessions_none": {
+		"message": "暂无已保存的会话"
+	},
+	"sessions_row_meta": {
+		"message": "$1  ·  $2"
+	},
+	"sessions_stop_first": {
+		"message": "请先停止生成"
+	},
+	"sessions_untitled": {
+		"message": "未命名"
+	},
 	"shell_popout_label": {
 		"message": "在窗口中打开"
 	},

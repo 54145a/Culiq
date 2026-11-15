@@ -55,7 +55,9 @@ const pruned = pruneOldImages([sharedUserMessage]);
 expect("prune keeps user image", /** @type {any} */ (pruned[0].content).some((c) => c.type === "image"), true);
 
 // 5. An image-only user turn contributes no title text.
-expect("image-only turn yields no title", deriveTitle([{ role: "user", content: [IMAGE] }]), "New session");
+// Untitled sessions stay empty: the UI localizes the placeholder, and a literal
+// title would freeze the language the session was created in.
+expect("image-only turn yields no title", deriveTitle([{ role: "user", content: [IMAGE] }]), "");
 
 // 6. The token estimate follows the base64 payload: 9600 base64 chars decode to
 // 7200 bytes, and this endpoint bills roughly one token per byte.

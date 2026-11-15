@@ -1,5 +1,6 @@
 import { useEffect, useState } from "preact/hooks";
-import { deleteSession, formatRelativeTime, listSessions, type Session } from "@shared/sessions";
+import { deleteSession, listSessions, type Session } from "@shared/sessions";
+import { formatRelativeTime, t, tPlural } from "@shared/i18n";
 
 export interface SessionsViewOptions {
 	currentId: () => string | null;
@@ -57,19 +58,19 @@ export function SessionsView({ options }: { options: SessionsViewOptions }) {
 		<>
 			<div className="sessions-actions">
 				<span className="sessions-stats">
-					{sessions.length === 0 ? "no saved sessions" : `${sessions.length} session${sessions.length === 1 ? "" : "s"}`}
+					{sessions.length === 0 ? t("sessions_none") : tPlural("sessions_count", sessions.length)}
 				</span>
 				<button
 					type="button"
 					disabled={!canSwitch}
-					title={canSwitch ? "Start a fresh conversation" : "Stop generation first"}
+					title={canSwitch ? t("sessions_new_title") : t("sessions_stop_first")}
 					onClick={() => void options.onNew()}
 				>
-					+ New session
+					{t("sessions_new")}
 				</button>
 			</div>
-			{!canSwitch && <p className="rounded-[6px] border border-running/35 bg-running/[12%] px-[10px] py-[8px] m-0 text-[0.82rem] text-running">Generation in progress. Switching is disabled until it finishes.</p>}
-			{loaded && sessions.length === 0 && <p className="m-0 px-[10px] py-[16px] text-center text-[0.88rem] text-current/50">Send a message in Chat to start your first session.</p>}
+			{!canSwitch && <p className="rounded-[6px] border border-running/35 bg-running/[12%] px-[10px] py-[8px] m-0 text-[0.82rem] text-running">{t("sessions_busy")}</p>}
+			{loaded && sessions.length === 0 && <p className="m-0 px-[10px] py-[16px] text-center text-[0.88rem] text-current/50">{t("sessions_empty")}</p>}
 			{sessions.length > 0 && (
 				<ul className="m-0 flex list-none flex-col gap-[6px] p-0">
 					{sessions.map((session) => (
@@ -105,20 +106,20 @@ function SessionsRow({
 					if (canSwitch) void options.onSwitch(session.id);
 				}}
 			>
-				<div className="w-full overflow-hidden text-ellipsis whitespace-nowrap text-[0.92rem] font-medium">{session.title}</div>
+				<div className="w-full overflow-hidden text-ellipsis whitespace-nowrap text-[0.92rem] font-medium">{session.title || t("sessions_untitled")}</div>
 				<div className="text-[0.74rem] text-current/55">
-					{`${session.messages.length} msg${session.messages.length === 1 ? "" : "s"}  ·  ${formatRelativeTime(session.updatedAt)}`}
+					{t("sessions_row_meta", [tPlural("msg_count", session.messages.length), formatRelativeTime(session.updatedAt)])}
 				</div>
 			</button>
 			<button
 				type="button"
 				className="w-[36px] rounded-none border-none bg-transparent p-0 text-[1rem] leading-none text-current/45 hover:bg-danger/[18%] hover:text-danger"
 				disabled={!canSwitch}
-				title="Delete session"
-				aria-label={`Delete session ${session.title}`}
+				title={t("sessions_delete_title")}
+				aria-label={t("sessions_delete_aria", [session.title || t("sessions_untitled")])}
 				onClick={() => {
 					if (!canSwitch) return;
-					const ok = window.confirm(`Delete session "${session.title}"?\n\nThis cannot be undone.`);
+					const ok = window.confirm(t("sessions_delete_confirm", [session.title || t("sessions_untitled")]));
 					if (!ok) return;
 					void deleteSession(session.id).then(() => {
 						if (session.id === currentId) void options.onNew();

@@ -155,6 +155,45 @@
 	"reasoning_off": {
 		"message": "Off"
 	},
+	"sessions_busy": {
+		"message": "Generation in progress. Switching is disabled until it finishes."
+	},
+	"sessions_count_one": {
+		"message": "$1 session"
+	},
+	"sessions_count_other": {
+		"message": "$1 sessions"
+	},
+	"sessions_delete_aria": {
+		"message": "Delete session $1"
+	},
+	"sessions_delete_confirm": {
+		"message": "Delete session \"$1\"?\n\nThis cannot be undone."
+	},
+	"sessions_delete_title": {
+		"message": "Delete session"
+	},
+	"sessions_empty": {
+		"message": "Send a message in Chat to start your first session."
+	},
+	"sessions_new": {
+		"message": "+ New session"
+	},
+	"sessions_new_title": {
+		"message": "Start a fresh conversation"
+	},
+	"sessions_none": {
+		"message": "no saved sessions"
+	},
+	"sessions_row_meta": {
+		"message": "$1  ·  $2"
+	},
+	"sessions_stop_first": {
+		"message": "Stop generation first"
+	},
+	"sessions_untitled": {
+		"message": "Untitled"
+	},
 	"shell_popout_label": {
 		"message": "Open in window"
 	},
