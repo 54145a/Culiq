@@ -14,6 +14,48 @@
 	"msg_count_other": {
 		"message": "$1 条"
 	},
+	"shell_popout_label": {
+		"message": "在窗口中打开"
+	},
+	"shell_popout_title": {
+		"message": "在独立窗口中打开"
+	},
+	"shell_popup_busy": {
+		"message": "Culiq 已在另一个面板中运行。"
+	},
+	"shell_popup_hint": {
+		"message": "关闭那个面板即可在此继续使用。"
+	},
+	"shell_tab_chat": {
+		"message": "对话"
+	},
+	"shell_tab_sessions": {
+		"message": "会话"
+	},
+	"shell_tab_settings": {
+		"message": "设置"
+	},
+	"shell_theme_toggle": {
+		"message": "切换到$1主题"
+	},
+	"status_connected": {
+		"message": "已连接"
+	},
+	"status_connected_rtt": {
+		"message": "已连接 · $1ms"
+	},
+	"status_connecting": {
+		"message": "正在连接…"
+	},
+	"status_reconnecting": {
+		"message": "正在重连…"
+	},
+	"theme_dark": {
+		"message": "深色"
+	},
+	"theme_light": {
+		"message": "浅色"
+	},
 	"time_days_ago_one": {
 		"message": "$1 天前"
 	},

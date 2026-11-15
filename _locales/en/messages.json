@@ -14,6 +14,48 @@
 	"msg_count_other": {
 		"message": "$1 msgs"
 	},
+	"shell_popout_label": {
+		"message": "Open in window"
+	},
+	"shell_popout_title": {
+		"message": "Open in separate window"
+	},
+	"shell_popup_busy": {
+		"message": "Culiq is already running in another panel."
+	},
+	"shell_popup_hint": {
+		"message": "Close that panel to continue here."
+	},
+	"shell_tab_chat": {
+		"message": "Chat"
+	},
+	"shell_tab_sessions": {
+		"message": "Sessions"
+	},
+	"shell_tab_settings": {
+		"message": "Settings"
+	},
+	"shell_theme_toggle": {
+		"message": "Switch to $1 theme"
+	},
+	"status_connected": {
+		"message": "connected"
+	},
+	"status_connected_rtt": {
+		"message": "connected · $1ms"
+	},
+	"status_connecting": {
+		"message": "connecting…"
+	},
+	"status_reconnecting": {
+		"message": "reconnecting…"
+	},
+	"theme_dark": {
+		"message": "dark"
+	},
+	"theme_light": {
+		"message": "light"
+	},
 	"time_days_ago_one": {
 		"message": "$1 day ago"
 	},
