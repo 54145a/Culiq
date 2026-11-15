@@ -2,6 +2,7 @@ import { getSystemPrompt } from "@shared/agent/system-prompt";
 import { runSubagent } from "@shared/agent/subagent";
 import type { AgentEventSink, AgentTool } from "@shared/agent/types";
 import { getTools } from "./tool-registry";
+import { defineTool } from "@shared/agent/tools/catalog";
 
 /**
  * The model id the current turn runs with, keyed by the turn's AbortSignal —
@@ -14,10 +15,7 @@ export function setSubtaskTurnModel(signal: AbortSignal, modelId: string): void 
 	turnModels.set(signal, modelId);
 }
 
-export const subtaskTool: AgentTool = {
-	name: "subtask",
-	description:
-		"Delegate a simple, well-defined task (e.g. 'find the submit button', 'summarize the page', 'extract all links') to a small sub-agent that runs autonomously using the same browser tools. The sub-agent has up to `maxTurns` turns and returns its final answer. Use for single-purpose tasks where one model roundtrip would suffice but the sub-agent handles multi-step tool usage internally.",
+export const subtaskTool: AgentTool = defineTool("subtask", {
 	parameters: {
 		type: "object",
 		properties: {
@@ -45,4 +43,4 @@ export const subtaskTool: AgentTool = {
 		const text = await runSubagent(task, tools, getSystemPrompt({}), signal, maxTurns, subtaskId, emit, signal ? turnModels.get(signal) : undefined);
 		return { content: [{ type: "text", text }] };
 	},
-};
+});

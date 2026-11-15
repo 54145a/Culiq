@@ -1,9 +1,8 @@
 import { callContent } from "@shared/transport/tab-rpc";
 import type { AgentTool } from "../../types";
+import { defineTool } from "../catalog";
 
-export const clickTool: AgentTool = {
-	name: "click",
-	description: "Click the first element matching a CSS selector. Scrolls into view first. If multiple elements match, an error lists all matches so you can use a more specific selector. Obtain selectors from `read_dom` outline mode.",
+export const clickTool: AgentTool = defineTool("click", {
 	parameters: {
 		type: "object",
 		properties: {
@@ -26,11 +25,9 @@ export const clickTool: AgentTool = {
 		const desc = `<${el.tagName}${el.id ? `#${el.id}` : ""}${el.classes.length ? `.${el.classes.slice(0, 3).join(".")}` : ""}>${el.text ? ` — ${el.text}` : ""}`;
 		return { content: [{ type: "text", text: `clicked: ${desc}` }] };
 	},
-};
+});
 
-export const typeTool: AgentTool = {
-	name: "type",
-	description: "Type text into an <input>, <textarea>, or contenteditable element. Set `submit: true` to submit the form (or send Enter) after typing. Obtain selectors from `read_dom` outline mode.",
+export const typeTool: AgentTool = defineTool("type", {
 	parameters: {
 		type: "object",
 		properties: {
@@ -68,7 +65,7 @@ export const typeTool: AgentTool = {
 			],
 		};
 	},
-};
+});
 
 /**
  * Shared by read_dom and fetch_url: optionally wait for a selector, and report
@@ -91,9 +88,7 @@ export async function waitBeforeRead(args: Record<string, unknown>): Promise<str
 	}
 }
 
-export const readDomTool: AgentTool = {
-	name: "read_dom",
-	description: "Read page content. Modes: `markdown` (clean Markdown via Defuddle, default), `readable_html` (cleaned HTML via Defuddle), `html` (raw markup; only when attributes matter), `outline` (structural overview with CSS selectors for each element; best when orienting yourself on a new page; may be empty on bare pages with no headings/links/controls — use `markdown` for actual content). Optionally narrow with a CSS selector.",
+export const readDomTool: AgentTool = defineTool("read_dom", {
 	parameters: {
 		type: "object",
 		properties: {
@@ -132,6 +127,6 @@ export const readDomTool: AgentTool = {
 			}
 		}
 	},
-};
+});
 
 export const domTools: AgentTool[] = [clickTool, typeTool, readDomTool];

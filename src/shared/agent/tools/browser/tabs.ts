@@ -1,10 +1,9 @@
 import { getActiveTab, setTargetTab } from "@shared/transport/tab-rpc";
 import type { AgentTool } from "../../types";
 import { waitForTabComplete } from "./wait";
+import { defineTool } from "../catalog";
 
-export const listTabsTool: AgentTool = {
-	name: "list_tabs",
-	description: "List open browser tabs (id, url, title, active state). Use when the task spans multiple tabs.",
+export const listTabsTool: AgentTool = defineTool("list_tabs", {
 	parameters: {
 		type: "object",
 		properties: {
@@ -27,11 +26,9 @@ export const listTabsTool: AgentTool = {
 			content: [{ type: "text", text: `open tabs: ${total} (showing ${rows.length})\n\n${rows.join("\n")}` }],
 		};
 	},
-};
+});
 
-export const switchTabTool: AgentTool = {
-	name: "switch_tab",
-	description: "Activate a tab by id from `list_tabs` and focus its window; subsequent tools operate on that tab.",
+export const switchTabTool: AgentTool = defineTool("switch_tab", {
 	parameters: {
 		type: "object",
 		properties: {
@@ -57,11 +54,9 @@ export const switchTabTool: AgentTool = {
 			],
 		};
 	},
-};
+});
 
-export const reloadTabTool: AgentTool = {
-	name: "reload_tab",
-	description: "Reload a tab (default the active tab); `bypassCache: true` forces a hard reload.",
+export const reloadTabTool: AgentTool = defineTool("reload_tab", {
 	parameters: {
 		type: "object",
 		properties: {
@@ -95,6 +90,6 @@ export const reloadTabTool: AgentTool = {
 			],
 		};
 	},
-};
+});
 
 export const tabsTools: AgentTool[] = [listTabsTool, switchTabTool, reloadTabTool];

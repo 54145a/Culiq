@@ -1,14 +1,13 @@
 import { getActiveTab } from "@shared/transport/tab-rpc";
 import type { AgentTool } from "../../types";
 import type { EvalWorld } from "@culiq/sandbox";
+import { defineTool } from "../catalog";
 
 const EVAL_TIMEOUT_MS = 30_000;
 
 type RunnerOutcome = { ok: true; kind: string; value: string } | { ok: false; error: string };
 
-export const evalJsTool: AgentTool = {
-	name: "eval_js",
-	description: "Execute JavaScript in the active tab. Always set `world` explicitly: use `world: 'main'` for reverse engineering, page globals, framework internals, or fetch/XHR hooks; use `world: 'isolated'` only for DOM-only operations that do not need page JavaScript state. Use `return X` to send a value back. Top-level await is supported.",
+export const evalJsTool: AgentTool = defineTool("eval_js", {
 	parameters: {
 		type: "object",
 		properties: {
@@ -80,7 +79,7 @@ export const evalJsTool: AgentTool = {
 			content: [{ type: "text", text: `${header}\n${value}` }],
 		};
 	},
-};
+});
 
 async function pageRunner(code: string): Promise<RunnerOutcome> {
 	function safeStringify(value: unknown): string {

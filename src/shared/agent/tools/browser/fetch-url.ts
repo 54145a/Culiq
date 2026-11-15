@@ -2,6 +2,7 @@ import { isStandaloneMode, getPopupWindowId } from "@shared/standalone";
 import type { AgentTool, AgentToolResult } from "../../types";
 import { navigateTool } from "./navigate";
 import { readDomTool, waitBeforeRead } from "./dom";
+import { defineTool } from "../catalog";
 
 /** Content types that count as textual (readable) for fetch_url. */
 const TEXTUAL_CONTENT_TYPES = [
@@ -31,9 +32,7 @@ async function probeContentType(url: string, signal?: AbortSignal): Promise<stri
 	}
 }
 
-export const fetchUrlTool: AgentTool = {
-	name: "fetch_url",
-	description: "Open a URL in a tab and extract its rendered content. Use this when the page is not open yet — if the page you need is already the current tab, use `read_dom` instead, and if it is open in another tab, use `list_tabs` + `switch_tab`. Opens a new tab by default and keeps it open for follow-up tools (`read_dom`, `click`); set `afterLoad:\"close\"` for one-shot reads, or `newTab: false` to navigate the current tab. The result begins with the URL actually landed on: if it differs from the requested one the page redirected, so verify before trusting the content. `mode` supports `\"markdown\"` (default, main-article extraction), `\"html\"`, `\"readable_html\"`, and `\"outline\"`. On application UIs (consoles, dashboards) markdown extraction can return navigation chrome instead of the data — if the content looks like a site menu, retry with `mode: \"html\"`. Pass `selector` to extract only a matching subtree and `maxChars` to truncate. A HEAD request first checks the content type; binary files are refused unless `probeMime: false`.",
+export const fetchUrlTool: AgentTool = defineTool("fetch_url", {
 	parameters: {
 		type: "object",
 		properties: {
@@ -132,4 +131,4 @@ export const fetchUrlTool: AgentTool = {
 		if (afterLoad === "open" && targetTabId !== undefined) lines.push(`tabId: ${targetTabId}`);
 		return { content: [{ type: "text", text: `${lines.join("\n")}\n\n${text}` }] };
 	},
-};
+});

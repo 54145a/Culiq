@@ -1,6 +1,7 @@
 import { getActiveTab } from "@shared/transport/tab-rpc";
 import type { ImageContent } from "@shared/ai/types";
 import type { AgentTool } from "../../types";
+import { defineTool } from "../catalog";
 
 const PNG_PREFIX = "data:image/png;base64,";
 const MAX_EDGE = 1024;
@@ -133,9 +134,7 @@ export async function captureScreenshotContent(signal?: AbortSignal): Promise<Ca
 	};
 }
 
-export const screenshotTool: AgentTool = {
-	name: "screenshot",
-	description: "Capture the active tab's currently visible viewport for visual analysis. Use it for images, canvas, charts, layout, colors, or visual state; prefer `read_dom` for text and structure. Scroll and capture again to inspect another area.",
+export const screenshotTool: AgentTool = defineTool("screenshot", {
 	parameters: {
 		type: "object",
 		properties: {},
@@ -146,4 +145,4 @@ export const screenshotTool: AgentTool = {
 		const shot = await captureScreenshotContent(signal);
 		return { content: [{ type: "text", text: shot.prompt }, shot.image] };
 	},
-};
+});

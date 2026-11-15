@@ -158,29 +158,41 @@ for (const [name, tool] of tools) {
 
 
 // ---------------------------------------------------------------------------
-// 5. Tool descriptions live on the tools, not in a second copy
+// 5. Descriptions come from the catalog, so the two copies cannot drift
 // ---------------------------------------------------------------------------
 
 {
+	const { TOOL_CATALOG, toolLabel } = await import("../src/shared/agent/tools/catalog.ts");
 	const { CAPABILITIES } = await import("../src/shared/config.ts");
 
-	// Map by each tool's own `name`, not the bridge path used as the tuple key.
-	// The three that need a chrome.* runtime are asserted in their own suites.
+	const catalogNames = Object.keys(TOOL_CATALOG);
+	const missingFromCatalog = CAPABILITIES.filter((cap) => !catalogNames.includes(cap));
+	check("every capability has a catalog entry", missingFromCatalog.length === 0, `missing: ${missingFromCatalog.join(", ")}`);
+
+	/** @type {string[]} */
+	const capabilities = CAPABILITIES;
+	const extraInCatalog = catalogNames.filter((name) => !capabilities.includes(name));
+	check("the catalog has no entries outside the capability list", extraInCatalog.length === 0, `extra: ${extraInCatalog.join(", ")}`);
+
+	for (const [name, entry] of Object.entries(TOOL_CATALOG)) {
+		check(`${name}: model description is present`, typeof entry.description === "string" && entry.description.length > 10);
+		check(`${name}: ui label is present`, typeof entry.uiLabel === "string" && entry.uiLabel.length > 5);
+	}
+
+	const descriptions = Object.values(TOOL_CATALOG).map((e) => e.description);
+	check("no two tools share a description", new Set(descriptions).size === descriptions.length);
+
+	// A tool must carry the catalog text, not a copy of its own.
 	const coveredElsewhere = new Set(["subtask", "read_console", "sandbox_exec"]);
-	const byName = new Set(tools.map(([, tool]) => tool.name));
-	const missing = CAPABILITIES.filter((cap) => !byName.has(cap) && !coveredElsewhere.has(cap));
-	check("every capability maps to a tool", missing.length === 0, `unmapped: ${missing.join(", ")}`);
-
-	for (const [name, tool] of tools) {
-		check(`${name}: description is present`, typeof tool.description === "string" && tool.description.length > 10, String(tool.description));
+	/** @type {Record<string, { description: string, uiLabel: string }>} */
+	const catalog = TOOL_CATALOG;
+	for (const [, tool] of tools) {
+		if (coveredElsewhere.has(tool.name)) continue;
+		const entry = catalog[tool.name];
+		check(`${tool.name}: description matches the catalog`, tool.description === entry?.description, `tool=${JSON.stringify(tool.description.slice(0, 60))} catalog=${JSON.stringify(entry?.description.slice(0, 60))}`);
 	}
 
-	const seen = new Map();
-	for (const [name, tool] of tools) {
-		const previous = seen.get(tool.description);
-		check(`${name}: description is not a duplicate`, previous === undefined, `same as ${previous}`);
-		seen.set(tool.description, name);
-	}
+	check("toolLabel returns the user-facing text", toolLabel("screenshot") === TOOL_CATALOG.screenshot.uiLabel);
 }
 
 console.log(`${pass} passed, ${fail} failed`);

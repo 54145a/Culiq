@@ -9,6 +9,7 @@ import {
 	saveSettings,
 } from "@shared/config";
 import { listModels } from "@shared/ai/list-models";
+import { toolLabel } from "@shared/agent/tools/catalog";
 import { buildUserSkill, deleteUserSkill, listSkills, saveUserSkill, setSkillEnabled, type Skill } from "@shared/skills";
 import {
 	loadMcpServers,
@@ -301,7 +302,7 @@ function ModelsGroup({ settings, dirty }: { settings: CuliqSettings; dirty: () =
 									code="screenshot"
 									checked={screenshotOn}
 									onToggle={setScreenshot}
-									desc="Capture the visible viewport as an image (needs a vision model)."
+									desc={toolLabel("screenshot")}
 								/>
 								<Field
 									label="Context window"
