@@ -1,3 +1,5 @@
+import type { MessageKey } from "@shared/i18n";
+
 export type ThemePreference = "system" | "light" | "dark";
 
 /** Every tool the agent can toggle. */
@@ -55,14 +57,15 @@ export type ProviderType = "openai" | "anthropic";
 
 export type ReasoningLevel = "none" | "minimal" | "low" | "medium" | "high" | "xhigh";
 
-export const REASONING_LEVELS: Array<{ value: ReasoningLevel | ""; label: string }> = [
-	{ value: "", label: "Default" },
-	{ value: "none", label: "Off" },
-	{ value: "minimal", label: "Minimal" },
-	{ value: "low", label: "Low" },
-	{ value: "medium", label: "Medium" },
-	{ value: "high", label: "High" },
-	{ value: "xhigh", label: "Maximum" },
+/** Labels are message keys so the picker renders in the browser's language. */
+export const REASONING_LEVELS: Array<{ value: ReasoningLevel | ""; label: MessageKey }> = [
+	{ value: "", label: "reasoning_default" },
+	{ value: "none", label: "reasoning_off" },
+	{ value: "minimal", label: "reasoning_minimal" },
+	{ value: "low", label: "reasoning_low" },
+	{ value: "medium", label: "reasoning_medium" },
+	{ value: "high", label: "reasoning_high" },
+	{ value: "xhigh", label: "reasoning_maximum" },
 ];
 
 /** Provider = API credentials group. Models are separate. */

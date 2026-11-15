@@ -14,7 +14,8 @@ import type { ImageContent, ModelUsage } from "@shared/ai/types";
 import { toolOutputText, toolOutputToContent } from "@shared/ai/tool-output";
 import { listUserCustomTools } from "@shared/custom-tools/storage";
 import type { CustomToolMeta } from "@shared/custom-tools/types";
-import { SETTINGS_STORAGE_KEY, loadSettings, type CuliqSettings, type ModelConfig } from "@shared/config";
+import { REASONING_LEVELS, SETTINGS_STORAGE_KEY, loadSettings, type CuliqSettings, type ModelConfig } from "@shared/config";
+import { t, tPlural } from "@shared/i18n";
 
 export interface ChatTransport {
 	send(msg: PanelToBg): void;
@@ -411,7 +412,7 @@ export function setActiveIdNotifier(cb: (id: string) => void): void {
 
 let noticeId = 0;
 
-function ContextCard({ text, label = "sent" }: { text: string; label?: string }) {
+function ContextCard({ text, label = t("card_sent") }: { text: string; label?: string }) {
 	const [expanded, setExpanded] = useState(false);
 		return (
 		<li className={`${TOOL_CARD} ${TOOL_BORDER.ok}`}>
@@ -420,7 +421,7 @@ function ContextCard({ text, label = "sent" }: { text: string; label?: string })
 				role="button"
 				tabIndex={0}
 				aria-expanded={expanded}
-				title="Click to expand"
+				title={t("card_expand_title")}
 				onClick={() => setExpanded(!expanded)}
 				onKeyDown={(e) => {
 					if (e.key === "Enter" || e.key === " ") {
@@ -430,7 +431,7 @@ function ContextCard({ text, label = "sent" }: { text: string; label?: string })
 				}}
 			>
 				<span className={`${TOOL_CHEVRON} ${expanded ? "rotate-90" : ""}`} aria-hidden="true">▸</span>
-				<code className="flex-1 font-semibold text-primary">context</code>
+				<code className="flex-1 font-semibold text-primary">{t("card_context")}</code>
 				<span className={`text-[0.7rem] tracking-[0.04em] uppercase ${TOOL_STATUS_COLOR.ok}`}>{label}</span>
 			</div>
 			{expanded && <pre className={TOOL_BODY}>{text}</pre>}
@@ -443,8 +444,8 @@ function ErrorCard({ text }: { text: string }) {
 		<li className={`${TOOL_CARD} ${TOOL_BORDER.error}`}>
 			<div className={TOOL_HEAD}>
 				<span className={`${TOOL_CHEVRON} rotate-90`} aria-hidden="true">▸</span>
-				<code className="flex-1 font-semibold text-primary">error</code>
-				<span className={`text-[0.7rem] tracking-[0.04em] uppercase ${TOOL_STATUS_COLOR.error}`}>error</span>
+				<code className="flex-1 font-semibold text-primary">{t("card_error")}</code>
+				<span className={`text-[0.7rem] tracking-[0.04em] uppercase ${TOOL_STATUS_COLOR.error}`}>{t("card_status_error")}</span>
 			</div>
 			<pre className={TOOL_BODY}>{text}</pre>
 		</li>
@@ -466,7 +467,7 @@ function ToolCardView({ toolName, part }: { toolName: string; part: { toolCallId
 				role="button"
 				tabIndex={0}
 				aria-expanded={expanded}
-				title="Click to expand"
+				title={t("card_expand_title")}
 				onClick={() => setExpanded(!expanded)}
 				onKeyDown={(e) => {
 					if (e.key === "Enter" || e.key === " ") {
@@ -478,14 +479,14 @@ function ToolCardView({ toolName, part }: { toolName: string; part: { toolCallId
 				<span className={`${TOOL_CHEVRON} ${expanded ? "rotate-90" : ""}`} aria-hidden="true">▸</span>
 				<code className="flex-1 font-semibold text-primary">{toolName}</code>
 				<span className={`text-[0.7rem] tracking-[0.04em] uppercase ${TOOL_STATUS_COLOR[status]}`}>
-					{status === "running" ? "running…" : status}
+					{t(status === "running" ? "card_status_running" : status === "ok" ? "card_status_ok" : "card_status_error")}
 				</span>
 			</div>
 			{expanded && <pre className={TOOL_BODY}>{formatJSON(part.input)}</pre>}
 			{expanded && (images.length > 0 || result) && (
 				<div className={TOOL_BODY}>
 					{images.length > 0 && images.map((img, i) => (
-						<img key={i} src={`data:${img.mediaType};base64,${img.data}`} className="my-[4px] max-w-full rounded-[4px]" alt={`Screenshot ${i + 1}`} />
+						<img key={i} src={`data:${img.mediaType};base64,${img.data}`} className="my-[4px] max-w-full rounded-[4px]" alt={t("card_screenshot_alt", [String(i + 1)])} />
 					))}
 					{result && <span>{result}</span>}
 				</div>
@@ -498,11 +499,11 @@ function UsageBadge({ data }: { data: { input: number; output: number; cache?: n
 	// `cache` is a subset of `input` (tokens the provider served from its
 	// prompt cache); shown only when > 0 so providers that don't report it
 	// stay clean.
-	const cachedIn = data.cache ? ` (${formatTokens(data.cache)} cached)` : "";
-	const parts = [`${formatTokens(data.input)} in${cachedIn}`, `${formatTokens(data.output)} out`];
+	const cachedIn = data.cache ? t("usage_cached", [formatTokens(data.cache)]) : "";
+	const parts = [`${t("usage_input", [formatTokens(data.input)])}${cachedIn}`, t("usage_output", [formatTokens(data.output)])];
 	if (data.totalIn !== undefined && data.totalOut !== undefined) {
-		const cachedTotal = data.totalCache ? ` (${formatTokens(data.totalCache)} cached)` : "";
-		parts.push(`cumulative: ${formatTokens(data.totalIn)} in${cachedTotal} · ${formatTokens(data.totalOut)} out`);
+		const cachedTotal = data.totalCache ? t("usage_cached", [formatTokens(data.totalCache)]) : "";
+		parts.push(t("usage_cumulative", [formatTokens(data.totalIn), cachedTotal, formatTokens(data.totalOut)]));
 	}
 	return <span className="mt-[2px] block py-[2px] text-[0.72rem] text-current/50">{parts.join(" · ")}</span>;
 }
@@ -524,7 +525,7 @@ function SubtaskCard({ messages }: { messages: SubtaskMessage[] }) {
 				role="button"
 				tabIndex={0}
 				aria-expanded={expanded}
-				title="Click to expand"
+				title={t("card_expand_title")}
 				onClick={() => setExpanded((v) => !v)}
 				onKeyDown={(e) => {
 					if (e.key === "Enter" || e.key === " ") {
@@ -534,8 +535,8 @@ function SubtaskCard({ messages }: { messages: SubtaskMessage[] }) {
 				}}
 			>
 				<span className={`${TOOL_CHEVRON} ${expanded ? "rotate-90" : ""}`} aria-hidden="true">▸</span>
-				<code className="flex-1 font-semibold text-primary">subtask</code>
-				<span className={`text-[0.7rem] tracking-[0.04em] uppercase ${TOOL_STATUS_COLOR.ok}`}>{messages.length} messages</span>
+				<code className="flex-1 font-semibold text-primary">{t("card_subtask")}</code>
+				<span className={`text-[0.7rem] tracking-[0.04em] uppercase ${TOOL_STATUS_COLOR.ok}`}>{tPlural("card_subtask_messages", messages.length)}</span>
 			</div>
 			{expanded && (
 				<div className="border-t border-current/10 px-[8px] py-[6px]">
@@ -713,7 +714,7 @@ export function ChatView({ transport, chatTransport }: { transport: ChatTranspor
 
 	const handleSubmit = useCallback((text: string) => {
 		if (!modelId) {
-			addNotice("err", "No model enabled. Enable one in Settings → Models.");
+			addNotice("err", t("chat_notice_no_model"));
 			return;
 		}
 		chatTransport.setModel(modelId);
@@ -751,7 +752,7 @@ export function ChatView({ transport, chatTransport }: { transport: ChatTranspor
 			link.click();
 			setTimeout(() => URL.revokeObjectURL(url), 1000);
 		} catch (err) {
-			addNotice("err", `export failed: ${err instanceof Error ? err.message : String(err)}`);
+			addNotice("err", t("chat_export_failed", [err instanceof Error ? err.message : String(err)]));
 		}
 	}, [messages, addNotice]);
 
@@ -774,7 +775,7 @@ export function ChatView({ transport, chatTransport }: { transport: ChatTranspor
 		}
 	}, []);
 
-	const title = useMemo(() => `${messages.length} message${messages.length === 1 ? "" : "s"}`, [messages]);
+	const title = useMemo(() => tPlural("chat_message_count", messages.length), [messages]);
 
 	return (
 		<>
@@ -783,14 +784,14 @@ export function ChatView({ transport, chatTransport }: { transport: ChatTranspor
 				<button
 					id="export-session"
 					type="button"
-					title="Export this conversation as raw JSON (includes tool results / page content)"
+					title={t("chat_export_title")}
 					disabled={messages.length === 0}
 					onClick={exportSession}
 				>
-					Export
+					{t("chat_export")}
 				</button>
-				<button id="new-session" type="button" title="Start a fresh conversation" disabled={busy} onClick={() => void startFreshSession()}>
-					+ New
+				<button id="new-session" type="button" title={t("chat_new_title")} disabled={busy} onClick={() => void startFreshSession()}>
+					{t("chat_new")}
 				</button>
 			</div>
 			<ul id="log" ref={logRef} aria-live="polite">
@@ -818,26 +819,26 @@ export function ChatView({ transport, chatTransport }: { transport: ChatTranspor
 				))}
 			</ul>
 			{showJump && (
-				<button id="jump-to-latest" type="button" onClick={jumpToBottom} title="Scroll to the newest output">
-					↓ Latest
+				<button id="jump-to-latest" type="button" onClick={jumpToBottom} title={t("chat_jump_latest_title")}>
+					{t("chat_jump_latest")}
 				</button>
 			)}
 			<div className="context-row">
 				<label className="context-field">
-					<span>Context</span>
+					<span>{t("chat_context")}</span>
 					<select
 						value={contextMode}
 						onChange={(e) => setContextMode((e.target as HTMLSelectElement).value as ChatContextMode | "none")}
 					>
-						<option value="none">None</option>
-						<option value="tabs">All tabs</option>
-						<option value="current">Current tab</option>
-						<option value="page+screenshot">Current page + screenshot</option>
+						<option value="none">{t("chat_context_none")}</option>
+						<option value="tabs">{t("chat_context_tabs")}</option>
+						<option value="current">{t("chat_context_current")}</option>
+						<option value="page+screenshot">{t("chat_context_page_screenshot")}</option>
 					</select>
 				</label>
 				{customTools.length > 0 && (
 					<label className="context-field context-field-multi">
-						<span>Tools</span>
+						<span>{t("chat_tools")}</span>
 						<select
 							multiple
 							size={Math.min(customTools.length, 3)}
@@ -856,7 +857,7 @@ export function ChatView({ transport, chatTransport }: { transport: ChatTranspor
 				)}
 				{skills.length > 0 && (
 					<label className="context-field context-field-multi">
-						<span>Skills</span>
+						<span>{t("chat_skills")}</span>
 						<select
 							multiple
 							size={Math.min(skills.length, 3)}
@@ -890,7 +891,7 @@ export function ChatView({ transport, chatTransport }: { transport: ChatTranspor
 					ref={inputRef}
 					rows={1}
 					disabled={busy}
-					placeholder={`ask the agent…  (${enterNewline ? "Ctrl+Enter to send" : "Shift+Enter for newline"})`}
+					placeholder={t(enterNewline ? "chat_input_placeholder_ctrl" : "chat_input_placeholder_shift")}
 					onInput={(e) => autosizeInput(e.currentTarget)}
 					onKeyDown={(e) => {
 						if (e.key === "Escape" && editingId) {
@@ -910,7 +911,7 @@ export function ChatView({ transport, chatTransport }: { transport: ChatTranspor
 				/>
 				<div className="composer-actions">
 					<label className="context-field">
-						<span>Model</span>
+						<span>{t("chat_model")}</span>
 						<select
 							value={modelId}
 							onChange={(e) => {
@@ -920,7 +921,7 @@ export function ChatView({ transport, chatTransport }: { transport: ChatTranspor
 								if (currentSession.messages.length > 0) void persistCurrent();
 							}}
 						>
-							{enabledModels.length === 0 && <option value="">No enabled models</option>}
+							{enabledModels.length === 0 && <option value="">{t("chat_no_models")}</option>}
 							{enabledModels.map((m) => (
 								<option key={m.id} value={m.id}>
 									{m.name} ({modelProviders.find((p) => p.id === m.providerId)?.name ?? m.providerId})
@@ -929,22 +930,18 @@ export function ChatView({ transport, chatTransport }: { transport: ChatTranspor
 						</select>
 					</label>
 					<label className="context-field">
-						<span>Thinking</span>
+						<span>{t("chat_thinking")}</span>
 						<select
 							value={reasoning}
 							onChange={(e) => setReasoning((e.target as HTMLSelectElement).value)}
 						>
-							<option value="">Default</option>
-							<option value="none">Off</option>
-							<option value="minimal">Minimal</option>
-							<option value="low">Low</option>
-							<option value="medium">Medium</option>
-							<option value="high">High</option>
-							<option value="xhigh">Maximum</option>
+							{REASONING_LEVELS.map((level) => (
+								<option key={level.value} value={level.value}>{t(level.label)}</option>
+							))}
 						</select>
 					</label>
 					<button type="submit" className={busy ? "danger" : undefined}>
-						{busy ? "stop" : "send"}
+						{t(busy ? "chat_stop" : "chat_send")}
 					</button>
 				</div>
 			</form>
@@ -965,7 +962,7 @@ function ThinkingBlock({ text, defaultOpen }: { text: string; defaultOpen: boole
 				className="cursor-pointer rounded-[4px] border border-current/20 bg-none px-[6px] py-[2px] text-[0.75rem] text-current/60 hover:bg-current/[6%] hover:text-inherit"
 				onClick={() => setOpen((v) => !v)}
 			>
-				{open ? "hide thinking" : "show thinking"}
+				{t(open ? "thinking_hide" : "thinking_show")}
 			</button>
 			{open && (
 				<pre className="m-0 mt-[4px] max-h-[300px] overflow-y-auto whitespace-pre-wrap rounded-[4px] border border-current/10 bg-current/[4%] px-[8px] py-[6px] text-[0.78rem] break-words">
@@ -997,23 +994,23 @@ function MessageView({ msg, thinkingExpanded, isEditing, onEdit, onCancelEdit }:
 				<span>{text}</span>
 				{isEditing ? (
 					<span className="mt-[4px] flex items-center gap-[6px]">
-						<span className="text-[0.7rem] italic text-warning/80">editing</span>
+						<span className="text-[0.7rem] italic text-warning/80">{t("msg_editing")}</span>
 						<button
 							type="button"
 							className="cursor-pointer rounded-[3px] border border-current/25 bg-none px-[4px] py-0 text-[0.7rem]"
 							onClick={() => onCancelEdit?.()}
 						>
-							cancel
+							{t("msg_cancel")}
 						</button>
 					</span>
 				) : (
 					<button
 						type="button"
 						className="absolute top-[2px] right-[2px] cursor-pointer rounded-[3px] border-none bg-current/10 px-[4px] py-0 text-[0.7rem] opacity-0 transition-opacity duration-150 group-hover:opacity-100"
-						title="Edit message"
+						title={t("msg_edit_title")}
 						onClick={() => onEdit?.(msg.id)}
 					>
-						edit
+						{t("msg_edit")}
 					</button>
 				)}
 			</li>
@@ -1046,7 +1043,7 @@ function MessageView({ msg, thinkingExpanded, isEditing, onEdit, onCancelEdit }:
 					elements.push(<div className="text whitespace-normal" key={`t-${i}`}><Markdown>{textContent}</Markdown></div>);
 					textContent = "";
 				}
-				elements.push(<ContextCard key={`cmp-${i}`} text={part.data} label="compressed" />);
+				elements.push(<ContextCard key={`cmp-${i}`} text={part.data} label={t("card_compressed")} />);
 			} else if (part.type === "data-usage" && typeof part.data === "object") {
 				if (textContent) {
 					elements.push(<div className="text whitespace-normal" key={`t-${i}`}><Markdown>{textContent}</Markdown></div>);

@@ -5,14 +5,155 @@
 	"action_toggle": {
 		"message": "切换 Culiq 侧边栏"
 	},
+	"card_compressed": {
+		"message": "已压缩"
+	},
+	"card_context": {
+		"message": "上下文"
+	},
+	"card_error": {
+		"message": "错误"
+	},
+	"card_expand_title": {
+		"message": "点击展开"
+	},
+	"card_screenshot_alt": {
+		"message": "截图 $1"
+	},
+	"card_sent": {
+		"message": "已发送"
+	},
+	"card_status_error": {
+		"message": "失败"
+	},
+	"card_status_ok": {
+		"message": "成功"
+	},
+	"card_status_running": {
+		"message": "执行中…"
+	},
+	"card_subtask": {
+		"message": "子任务"
+	},
+	"card_subtask_messages_one": {
+		"message": "$1 条消息"
+	},
+	"card_subtask_messages_other": {
+		"message": "$1 条消息"
+	},
+	"chat_context": {
+		"message": "上下文"
+	},
+	"chat_context_current": {
+		"message": "当前标签页"
+	},
+	"chat_context_none": {
+		"message": "无"
+	},
+	"chat_context_page_screenshot": {
+		"message": "当前页面 + 截图"
+	},
+	"chat_context_tabs": {
+		"message": "所有标签页"
+	},
+	"chat_export": {
+		"message": "导出"
+	},
+	"chat_export_failed": {
+		"message": "导出失败：$1"
+	},
+	"chat_export_title": {
+		"message": "将本次对话导出为原始 JSON（包含工具结果 / 页面内容）"
+	},
+	"chat_input_placeholder_ctrl": {
+		"message": "向智能体提问…（Ctrl+Enter 发送）"
+	},
+	"chat_input_placeholder_shift": {
+		"message": "向智能体提问…（Shift+Enter 换行）"
+	},
+	"chat_jump_latest": {
+		"message": "↓ 最新"
+	},
+	"chat_jump_latest_title": {
+		"message": "滚动到最新输出"
+	},
+	"chat_message_count_one": {
+		"message": "$1 条消息"
+	},
+	"chat_message_count_other": {
+		"message": "$1 条消息"
+	},
+	"chat_model": {
+		"message": "模型"
+	},
+	"chat_new": {
+		"message": "+ 新建"
+	},
+	"chat_new_title": {
+		"message": "开始一段新对话"
+	},
+	"chat_no_models": {
+		"message": "没有启用的模型"
+	},
+	"chat_notice_no_model": {
+		"message": "没有启用的模型。请在「设置 → 模型」中启用一个。"
+	},
+	"chat_send": {
+		"message": "发送"
+	},
+	"chat_skills": {
+		"message": "技能"
+	},
+	"chat_stop": {
+		"message": "停止"
+	},
+	"chat_thinking": {
+		"message": "思考"
+	},
+	"chat_tools": {
+		"message": "工具"
+	},
 	"ext_description": {
 		"message": "浏览器智能体 —— 用对话操控当前标签页"
+	},
+	"msg_cancel": {
+		"message": "取消"
 	},
 	"msg_count_one": {
 		"message": "$1 条"
 	},
 	"msg_count_other": {
 		"message": "$1 条"
+	},
+	"msg_edit": {
+		"message": "编辑"
+	},
+	"msg_edit_title": {
+		"message": "编辑消息"
+	},
+	"msg_editing": {
+		"message": "编辑中"
+	},
+	"reasoning_default": {
+		"message": "默认"
+	},
+	"reasoning_high": {
+		"message": "高"
+	},
+	"reasoning_low": {
+		"message": "低"
+	},
+	"reasoning_maximum": {
+		"message": "最高"
+	},
+	"reasoning_medium": {
+		"message": "中"
+	},
+	"reasoning_minimal": {
+		"message": "极少"
+	},
+	"reasoning_off": {
+		"message": "关闭"
 	},
 	"shell_popout_label": {
 		"message": "在窗口中打开"
@@ -56,6 +197,12 @@
 	"theme_light": {
 		"message": "浅色"
 	},
+	"thinking_hide": {
+		"message": "隐藏思考过程"
+	},
+	"thinking_show": {
+		"message": "显示思考过程"
+	},
 	"time_days_ago_one": {
 		"message": "$1 天前"
 	},
@@ -70,5 +217,17 @@
 	},
 	"time_minutes_ago": {
 		"message": "$1 分钟前"
+	},
+	"usage_cached": {
+		"message": "（$1 命中缓存）"
+	},
+	"usage_cumulative": {
+		"message": "累计：输入 $1$2 · 输出 $3"
+	},
+	"usage_input": {
+		"message": "输入 $1"
+	},
+	"usage_output": {
+		"message": "输出 $1"
 	}
 }

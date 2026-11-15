@@ -5,14 +5,155 @@
 	"action_toggle": {
 		"message": "Toggle Culiq sidebar"
 	},
+	"card_compressed": {
+		"message": "compressed"
+	},
+	"card_context": {
+		"message": "context"
+	},
+	"card_error": {
+		"message": "error"
+	},
+	"card_expand_title": {
+		"message": "Click to expand"
+	},
+	"card_screenshot_alt": {
+		"message": "Screenshot $1"
+	},
+	"card_sent": {
+		"message": "sent"
+	},
+	"card_status_error": {
+		"message": "error"
+	},
+	"card_status_ok": {
+		"message": "ok"
+	},
+	"card_status_running": {
+		"message": "running…"
+	},
+	"card_subtask": {
+		"message": "subtask"
+	},
+	"card_subtask_messages_one": {
+		"message": "$1 message"
+	},
+	"card_subtask_messages_other": {
+		"message": "$1 messages"
+	},
+	"chat_context": {
+		"message": "Context"
+	},
+	"chat_context_current": {
+		"message": "Current tab"
+	},
+	"chat_context_none": {
+		"message": "None"
+	},
+	"chat_context_page_screenshot": {
+		"message": "Current page + screenshot"
+	},
+	"chat_context_tabs": {
+		"message": "All tabs"
+	},
+	"chat_export": {
+		"message": "Export"
+	},
+	"chat_export_failed": {
+		"message": "export failed: $1"
+	},
+	"chat_export_title": {
+		"message": "Export this conversation as raw JSON (includes tool results / page content)"
+	},
+	"chat_input_placeholder_ctrl": {
+		"message": "ask the agent…  (Ctrl+Enter to send)"
+	},
+	"chat_input_placeholder_shift": {
+		"message": "ask the agent…  (Shift+Enter for newline)"
+	},
+	"chat_jump_latest": {
+		"message": "↓ Latest"
+	},
+	"chat_jump_latest_title": {
+		"message": "Scroll to the newest output"
+	},
+	"chat_message_count_one": {
+		"message": "$1 message"
+	},
+	"chat_message_count_other": {
+		"message": "$1 messages"
+	},
+	"chat_model": {
+		"message": "Model"
+	},
+	"chat_new": {
+		"message": "+ New"
+	},
+	"chat_new_title": {
+		"message": "Start a fresh conversation"
+	},
+	"chat_no_models": {
+		"message": "No enabled models"
+	},
+	"chat_notice_no_model": {
+		"message": "No model enabled. Enable one in Settings → Models."
+	},
+	"chat_send": {
+		"message": "send"
+	},
+	"chat_skills": {
+		"message": "Skills"
+	},
+	"chat_stop": {
+		"message": "stop"
+	},
+	"chat_thinking": {
+		"message": "Thinking"
+	},
+	"chat_tools": {
+		"message": "Tools"
+	},
 	"ext_description": {
 		"message": "Browser agent — chat to control the active tab"
+	},
+	"msg_cancel": {
+		"message": "cancel"
 	},
 	"msg_count_one": {
 		"message": "$1 msg"
 	},
 	"msg_count_other": {
 		"message": "$1 msgs"
+	},
+	"msg_edit": {
+		"message": "edit"
+	},
+	"msg_edit_title": {
+		"message": "Edit message"
+	},
+	"msg_editing": {
+		"message": "editing"
+	},
+	"reasoning_default": {
+		"message": "Default"
+	},
+	"reasoning_high": {
+		"message": "High"
+	},
+	"reasoning_low": {
+		"message": "Low"
+	},
+	"reasoning_maximum": {
+		"message": "Maximum"
+	},
+	"reasoning_medium": {
+		"message": "Medium"
+	},
+	"reasoning_minimal": {
+		"message": "Minimal"
+	},
+	"reasoning_off": {
+		"message": "Off"
 	},
 	"shell_popout_label": {
 		"message": "Open in window"
@@ -56,6 +197,12 @@
 	"theme_light": {
 		"message": "light"
 	},
+	"thinking_hide": {
+		"message": "hide thinking"
+	},
+	"thinking_show": {
+		"message": "show thinking"
+	},
 	"time_days_ago_one": {
 		"message": "$1 day ago"
 	},
@@ -70,5 +217,17 @@
 	},
 	"time_minutes_ago": {
 		"message": "$1 min ago"
+	},
+	"usage_cached": {
+		"message": " ($1 cached)"
+	},
+	"usage_cumulative": {
+		"message": "cumulative: $1 in$2 · $3 out"
+	},
+	"usage_input": {
+		"message": "$1 in"
+	},
+	"usage_output": {
+		"message": "$1 out"
 	}
 }
