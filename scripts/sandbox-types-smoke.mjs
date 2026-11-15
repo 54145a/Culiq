@@ -14,7 +14,7 @@
  *
  * Run: node --import ./scripts/shared-alias-loader.mjs scripts/sandbox-types-smoke.mjs
  */
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { readDomTool, clickTool, typeTool } from "../src/shared/agent/tools/browser/dom.ts";
 import { fetchUrlTool } from "../src/shared/agent/tools/browser/fetch-url.ts";
 import { navigateTool } from "../src/shared/agent/tools/browser/navigate.ts";
@@ -121,6 +121,13 @@ for (const [method, tool] of toolBridges) {
 	const pkg = JSON.parse(readFileSync(new URL("../packages/culiq-sandbox/package.json", import.meta.url), "utf8"));
 	check("package exposes only types", JSON.stringify(pkg.exports) === JSON.stringify({ ".": { types: "./sandbox.d.ts" } }), JSON.stringify(pkg.exports));
 	check("package declares no runtime entry", pkg.main === undefined && pkg.module === undefined);
+
+	// Fields npm needs for a publishable package.
+	check("version is a publishable semver", /^\d+\.\d+\.\d+(-[\w.]+)?$/.test(pkg.version) && pkg.version !== "0.0.0", String(pkg.version));
+	check("package is public", pkg.publishConfig?.access === "public", JSON.stringify(pkg.publishConfig));
+	check("package points at its source repository", typeof pkg.repository?.url === "string" && pkg.repository.url.includes("Culiq"), JSON.stringify(pkg.repository));
+	check("package ships only its declarations", JSON.stringify(pkg.files) === JSON.stringify(["sandbox.d.ts"]), JSON.stringify(pkg.files));
+	check("types entry exists on disk", existsSync(new URL("../packages/culiq-sandbox/sandbox.d.ts", import.meta.url)));
 }
 
 console.log(`${pass} passed, ${fail} failed`);
