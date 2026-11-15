@@ -28,6 +28,16 @@ Commit locally at the end of every round of changes — do not leave a batch of 
 - MV3 Chrome/Firefox extension
 - Reuse existing patterns before writing new code
 
+## User-visible text goes in the message catalog
+
+Every string a user can read lives in `_locales/<locale>/messages.json` and is rendered through `t()` from `@shared/i18n`. `_locales/en/messages.json` is the source of truth — `MessageKey` is derived from it, so the compiler checks all ~170 keys.
+
+- Never write UI copy inline, not even as a fallback. `getMessage` returns `""` for an unknown key, so a misspelled key blanks the word instead of failing.
+- A new key goes into every locale at once; `pnpm test:i18n` fails otherwise.
+- Add a plural as `<base>_one` / `<base>_other` and call `tPlural` — `chrome.i18n` has no plural rules.
+- Never translate anything the model reads: tool `description` fields, the system prompt, and any synthesized `toolResult` content are English by design. A prompt that changed with the UI language would change model behaviour.
+- Never persist UI copy into session data. Store a neutral value (`""`) and localize at render time, or the record freezes the language it was created in.
+
 ## Code should explain itself
 
 Write code that reads without a manual. Comments are for what the code cannot say on its own — a non-obvious reason, a constraint imposed from outside, a trap that looks correct but is not. They are not for restating what the next line does.
