@@ -45,7 +45,9 @@ try {
 		const pkg = JSON.parse(readFileSync(join(dir, "package.json"), "utf8"));
 		check("package name is replaced", pkg.name === "my-echo-tool", pkg.name);
 		check("generated project is ESM", pkg.type === "module", String(pkg.type));
-		check("sandbox types are a real version, not 'latest'", /^\^?\d+\.\d+\.\d+/.test(pkg.devDependencies?.["@culiq/sandbox"] ?? ""), String(pkg.devDependencies?.["@culiq/sandbox"]));
+		// "latest" on purpose: the package is pre-1.0, where a caret range locks
+		// the minor and the template would silently stop receiving updates.
+		check("sandbox types track the latest release", pkg.devDependencies?.["@culiq/sandbox"] === "latest", String(pkg.devDependencies?.["@culiq/sandbox"]));
 		check("check script exists", pkg.scripts?.check === "tsc --noEmit", JSON.stringify(pkg.scripts));
 
 		const tool = readFileSync(join(dir, "culiq-tool.js"), "utf8");
@@ -61,7 +63,8 @@ try {
 
 		const readme = readFileSync(join(dir, "README.md"), "utf8");
 		check("readme is renamed too", readme.includes("my-echo-tool"), readme.split("\n")[0]);
-		check("readme documents execute", readme.includes("execute(sandbox, input)"));
+		check("readme points at the types rather than listing the API", readme.includes("@culiq/sandbox") && !readme.includes("sandbox.fetchUrl"));
+		check("readme stays short", readme.split("\n").length <= 20, `${readme.split("\n").length} lines`);
 	}
 
 	// 2. A scoped package keeps its package name but gets a legal tool name.

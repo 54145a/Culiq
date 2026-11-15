@@ -11,7 +11,7 @@
 		"check": "tsc --noEmit"
 	},
 	"devDependencies": {
-		"@culiq/sandbox": "^0.1.0",
+		"@culiq/sandbox": "latest",
 		"typescript": "^7.0.0"
 	}
 }
