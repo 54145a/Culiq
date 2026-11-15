@@ -1,14 +1,17 @@
 {
 	"name": "my-tool",
-	"version": "0.0.1",
+	"version": "0.1.0",
 	"description": "A Culiq custom tool.",
+	"type": "module",
 	"main": "culiq-tool.js",
-	"files": ["culiq-tool.js"],
-	"devDependencies": {
-		"@culiq/sandbox": "latest",
-		"typescript": "^7.0.0"
-	},
+	"files": [
+		"culiq-tool.js"
+	],
 	"scripts": {
 		"check": "tsc --noEmit"
+	},
+	"devDependencies": {
+		"@culiq/sandbox": "^0.1.0",
+		"typescript": "^7.0.0"
 	}
 }
