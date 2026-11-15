@@ -1,0 +1,32 @@
+{
+	"action_open": {
+		"message": "打开 Culiq"
+	},
+	"action_toggle": {
+		"message": "切换 Culiq 侧边栏"
+	},
+	"ext_description": {
+		"message": "浏览器智能体 —— 用对话操控当前标签页"
+	},
+	"msg_count_one": {
+		"message": "$1 条"
+	},
+	"msg_count_other": {
+		"message": "$1 条"
+	},
+	"time_days_ago_one": {
+		"message": "$1 天前"
+	},
+	"time_days_ago_other": {
+		"message": "$1 天前"
+	},
+	"time_hours_ago": {
+		"message": "$1 小时前"
+	},
+	"time_just_now": {
+		"message": "刚刚"
+	},
+	"time_minutes_ago": {
+		"message": "$1 分钟前"
+	}
+}
