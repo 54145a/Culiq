@@ -194,6 +194,264 @@
 	"sessions_untitled": {
 		"message": "未命名"
 	},
+	"settings_add_model": {
+		"message": "添加模型"
+	},
+	"settings_add_provider": {
+		"message": "添加服务商"
+	},
+	"settings_add_server": {
+		"message": "添加服务器"
+	},
+	"settings_api_key": {
+		"message": "API 密钥"
+	},
+	"settings_auto_compress": {
+		"message": "自动压缩上下文"
+	},
+	"settings_base_url": {
+		"message": "基础 URL"
+	},
+	"settings_builtin": {
+		"message": "内置"
+	},
+	"settings_builtin_tag": {
+		"message": "（内置）"
+	},
+	"settings_context_group": {
+		"message": "上下文管理"
+	},
+	"settings_context_hint": {
+		"message": "当对话接近模型的上下文窗口时，摘要较早的轮次。上下文窗口大小在「模型」中按模型设置。"
+	},
+	"settings_context_window": {
+		"message": "上下文窗口"
+	},
+	"settings_context_window_placeholder": {
+		"message": "默认：64000"
+	},
+	"settings_custom_tools": {
+		"message": "自定义工具"
+	},
+	"settings_custom_tools_hint": {
+		"message": "用 @culiq/sandbox 构建的可执行、带类型的工具。在 npm 包页面点击「从 npm 页面加载」即可安装；也可以导入包含 culiq-tool.js 的文件夹。这里的设置只决定默认状态。用对话输入框中的「工具」按钮可按消息临时开关（不改变此处设置）。"
+	},
+	"settings_delete": {
+		"message": "删除"
+	},
+	"settings_delete_model": {
+		"message": "删除模型"
+	},
+	"settings_delete_server": {
+		"message": "删除服务器"
+	},
+	"settings_disable": {
+		"message": "禁用"
+	},
+	"settings_disable_model": {
+		"message": "禁用模型"
+	},
+	"settings_download_skill": {
+		"message": "从当前标签页下载技能"
+	},
+	"settings_download_skill_title": {
+		"message": "如果当前标签页是 ClawHub 技能页面（clawhub.ai/<owner>/skills/<slug>），下载该技能的 zip 压缩包。"
+	},
+	"settings_enable": {
+		"message": "启用"
+	},
+	"settings_enable_model": {
+		"message": "启用模型"
+	},
+	"settings_enter_newline": {
+		"message": "enter-newline"
+	},
+	"settings_enter_newline_desc": {
+		"message": "Enter 插入换行；用按钮或 Ctrl/Cmd+Enter 发送"
+	},
+	"settings_err_culiq_tool_missing": {
+		"message": "文件夹中必须包含 culiq-tool.js。"
+	},
+	"settings_err_dir_picker": {
+		"message": "此浏览器不支持目录选择器。"
+	},
+	"settings_err_downloads": {
+		"message": "下载 API 不可用。"
+	},
+	"settings_err_dup_server": {
+		"message": "名为「$1」的服务器已存在。"
+	},
+	"settings_err_enter_name_url": {
+		"message": "请输入名称和 URL。"
+	},
+	"settings_err_meta": {
+		"message": "无法从 $1 提取元数据"
+	},
+	"settings_err_no_active_tab": {
+		"message": "没有活动标签页的 URL。"
+	},
+	"settings_err_no_tab_url": {
+		"message": "无法读取当前标签页的 URL。"
+	},
+	"settings_err_not_clawhub": {
+		"message": "不是 ClawHub 技能页面（应为 clawhub.ai/<owner>/skills/<slug>）。"
+	},
+	"settings_err_not_tool_package": {
+		"message": "$1 中没有找到 culiq-tool.js（这是一个 Culiq 工具包吗？）"
+	},
+	"settings_err_open_npm": {
+		"message": "请先打开一个 npm 包页面（npmjs.com/package/<name>）。"
+	},
+	"settings_err_skill_md_missing": {
+		"message": "所选文件夹中没有 SKILL.md。"
+	},
+	"settings_expand_thinking": {
+		"message": "expand-thinking"
+	},
+	"settings_expand_thinking_desc": {
+		"message": "默认展开显示智能体的思考内容"
+	},
+	"settings_fetch_failed": {
+		"message": "获取失败：$1"
+	},
+	"settings_fetch_models": {
+		"message": "获取模型"
+	},
+	"settings_fetching_models": {
+		"message": "正在获取模型…"
+	},
+	"settings_import_folder": {
+		"message": "导入文件夹…"
+	},
+	"settings_import_skill": {
+		"message": "导入技能文件夹…"
+	},
+	"settings_interface": {
+		"message": "界面"
+	},
+	"settings_keep_turns": {
+		"message": "保留最近轮次原文"
+	},
+	"settings_load_npm": {
+		"message": "从 npm 页面加载（当前标签页）"
+	},
+	"settings_mcp": {
+		"message": "MCP 服务器"
+	},
+	"settings_mcp_hint": {
+		"message": "连接 Model Context Protocol 服务器。它们的工具以 server-tool 的形式提供给智能体，并按服务器分别开关。Streamable HTTP 是较新的传输方式，SSE 属于旧版。URL 必须包含服务器的端点路径（例如 Streamable HTTP 用 …/mcp，SSE 用 …/sse）—— 只写主机名不会生效。请把 MCP 服务器视为不可信的第三方代码，它们可能产生外部副作用；只启用你信任的服务器。"
+	},
+	"settings_model_name_placeholder": {
+		"message": "模型名称"
+	},
+	"settings_models": {
+		"message": "模型"
+	},
+	"settings_models_hint": {
+		"message": "启用的模型会出现在对话输入框上方的模型选择器中。批量获取的模型默认禁用。截图功能默认关闭 —— 请为支持视觉的模型单独开启。设置上下文窗口大小以用于上下文压缩。"
+	},
+	"settings_name": {
+		"message": "名称"
+	},
+	"settings_no_mcp": {
+		"message": "尚未配置 MCP 服务器。"
+	},
+	"settings_no_skills": {
+		"message": "尚未安装任何技能。"
+	},
+	"settings_no_tools": {
+		"message": "尚未安装任何自定义工具。"
+	},
+	"settings_provider": {
+		"message": "服务商"
+	},
+	"settings_provider_type_anthropic": {
+		"message": "Anthropic"
+	},
+	"settings_provider_type_openai": {
+		"message": "OpenAI 兼容"
+	},
+	"settings_providers": {
+		"message": "服务商"
+	},
+	"settings_providers_hint": {
+		"message": "配置 API 凭据。每个服务商包含名称、类型、密钥和基础 URL。"
+	},
+	"settings_save": {
+		"message": "保存"
+	},
+	"settings_saved": {
+		"message": "已保存"
+	},
+	"settings_skills": {
+		"message": "技能"
+	},
+	"settings_skills_hint": {
+		"message": "技能打包了可复用的说明和可选的脚本文件（AgentSkills 格式：一个包含 SKILL.md 的文件夹，其 frontmatter 中有 name 和 description）。脚本可以是任何语言，仅作为参考导入 —— 不会被执行。可以导入文件夹，也可以在 ClawHub 技能页面下载技能的 zip（然后解压导入）。请把第三方技能视为不可信的代码。"
+	},
+	"settings_skills_note": {
+		"message": "技能仅作参考。若需要可执行、带类型、可分发的能力，请使用「自定义工具」（用 @culiq/sandbox 构建，可从 npm 或文件夹安装）—— 见上方的自定义工具部分。"
+	},
+	"settings_status_added": {
+		"message": "已添加 $1"
+	},
+	"settings_status_connected": {
+		"message": "$1：已连接（$2），$3 个工具"
+	},
+	"settings_status_downloading": {
+		"message": "正在下载 $1（#$2）"
+	},
+	"settings_status_failed": {
+		"message": "$1：$2"
+	},
+	"settings_status_imported": {
+		"message": "已导入 $1"
+	},
+	"settings_status_imported_count": {
+		"message": "已导入 $1（$2）"
+	},
+	"settings_status_testing": {
+		"message": "正在测试 $1…"
+	},
+	"settings_subagent": {
+		"message": "子智能体"
+	},
+	"settings_subagent_hint": {
+		"message": "为 subtask 子智能体指定可选的模型。留空则使用主模型。"
+	},
+	"settings_subagent_model": {
+		"message": "子智能体模型"
+	},
+	"settings_test": {
+		"message": "测试"
+	},
+	"settings_test_title": {
+		"message": "测试连接"
+	},
+	"settings_transport": {
+		"message": "传输方式"
+	},
+	"settings_transport_http": {
+		"message": "Streamable HTTP"
+	},
+	"settings_transport_sse": {
+		"message": "SSE（旧版）"
+	},
+	"settings_trigger_at": {
+		"message": "触发阈值（占上下文窗口的百分比）"
+	},
+	"settings_type": {
+		"message": "类型"
+	},
+	"settings_url": {
+		"message": "URL"
+	},
+	"settings_use_main_model": {
+		"message": "使用主模型"
+	},
+	"settings_user": {
+		"message": "用户"
+	},
 	"shell_popout_label": {
 		"message": "在窗口中打开"
 	},

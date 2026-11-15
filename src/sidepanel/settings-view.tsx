@@ -21,6 +21,7 @@ import {
 import { listUserCustomTools, saveCustomToolPackage, deleteUserCustomTool, extractMetaFromArtifact } from "@shared/custom-tools/storage";
 import { syncBuiltinTools } from "@shared/custom-tools";
 import type { CustomToolMeta } from "@shared/custom-tools";
+import { t } from "@shared/i18n";
 
 // Shared settings-form utilities (px arbitrary values: the panel root is
 // 15px, rem utilities would shift metrics). Keep visual parity with the
@@ -178,26 +179,26 @@ function ProviderCard({
 			<header className="flex items-center justify-between">
 				<h3 className="m-0 text-[1rem] font-semibold">{provider.name || provider.id}</h3>
 			</header>
-			<Field label="Name" type="text" value={provider.name} placeholder={provider.id} onInput={(v) => { provider.name = v; dirty(); }} />
+			<Field label={t("settings_name")} type="text" value={provider.name} placeholder={provider.id} onInput={(v) => { provider.name = v; dirty(); }} />
 			<label className={LABEL}>
-				<span>Type</span>
+				<span>{t("settings_type")}</span>
 				<select
 					className={CONTROL}
 					value={provider.type}
 					onClick={(e) => e.stopPropagation()}
 					onChange={(e) => { provider.type = (e.target as HTMLSelectElement).value as "openai" | "anthropic"; dirty(); }}
 				>
-					<option value="openai">OpenAI-compatible</option>
-					<option value="anthropic">Anthropic</option>
+					<option value="openai">{t("settings_provider_type_openai")}</option>
+					<option value="anthropic">{t("settings_provider_type_anthropic")}</option>
 				</select>
 			</label>
-			<Field label="API key" type="password" value={provider.apiKey} placeholder="sk-..." onInput={(v) => { provider.apiKey = v; dirty(); }} />
-			<Field label="Base URL" type="text" value={provider.baseUrl} placeholder={def?.baseUrl ?? ""} onInput={(v) => { provider.baseUrl = v; dirty(); }} />
+			<Field label={t("settings_api_key")} type="password" value={provider.apiKey} placeholder="sk-..." onInput={(v) => { provider.apiKey = v; dirty(); }} />
+			<Field label={t("settings_base_url")} type="text" value={provider.baseUrl} placeholder={def?.baseUrl ?? ""} onInput={(v) => { provider.baseUrl = v; dirty(); }} />
 			<div className={ACTIONS}>
-				<button type="button" disabled={fetching || !provider.apiKey} onClick={() => { void fetchModels(); }}>{fetching ? "Fetching models…" : "Fetch models"}</button>
-				<button type="button" className="provider-delete" onClick={(e) => { e.stopPropagation(); remove(); }}>Delete</button>
+				<button type="button" disabled={fetching || !provider.apiKey} onClick={() => { void fetchModels(); }}>{t(fetching ? "settings_fetching_models" : "settings_fetch_models")}</button>
+				<button type="button" className="provider-delete" onClick={(e) => { e.stopPropagation(); remove(); }}>{t("settings_delete")}</button>
 			</div>
-			{fetchError && <p className={HINT}>Fetch failed: {fetchError}</p>}
+			{fetchError && <p className={HINT}>{t("settings_fetch_failed", [fetchError])}</p>}
 		</div>
 	);
 }
@@ -216,17 +217,15 @@ function ProvidersGroup({ settings, dirty }: { settings: CuliqSettings; dirty: (
 
 	return (
 		<details className={GROUP} open>
-			<summary className={SUMMARY}>Providers</summary>
-			<p className={HINT}>
-				Configure API credentials. Each provider holds a name, type, key, and base URL.
-			</p>
+			<summary className={SUMMARY}>{t("settings_providers")}</summary>
+			<p className={HINT}>{t("settings_providers_hint")}</p>
 			<div className={LIST}>
 				{settings.providers.map((p) => (
 					<ProviderCard key={p.id} provider={p} settings={settings} remove={() => removeProvider(p.id)} dirty={dirty} />
 				))}
 			</div>
 			<div className={ACTIONS}>
-				<button type="button" onClick={addProvider}>Add provider</button>
+				<button type="button" onClick={addProvider}>{t("settings_add_provider")}</button>
 			</div>
 		</details>
 	);
@@ -254,12 +253,8 @@ function ModelsGroup({ settings, dirty }: { settings: CuliqSettings; dirty: () =
 
 	return (
 		<details className={GROUP}>
-			<summary className={SUMMARY}>Models</summary>
-			<p className={HINT}>
-				Enabled models appear in the model picker above the chat input. Bulk-fetched
-				models start disabled. Screenshot is off by default — opt in per vision model.
-				Set the context window size for context compression.
-			</p>
+			<summary className={SUMMARY}>{t("settings_models")}</summary>
+			<p className={HINT}>{t("settings_models_hint")}</p>
 			<div className={LIST}>
 				{settings.models.map((m) => {
 					const capKey = m.id;
@@ -278,7 +273,7 @@ function ModelsGroup({ settings, dirty }: { settings: CuliqSettings; dirty: () =
 					return (
 						<div className={`${MODEL_ROW} ${m.enabled ? "" : "opacity-55"}`} key={m.id}>
 							<div className={MODEL_HEADER}>
-								<label className="flex items-center" title={m.enabled ? "Disable model" : "Enable model"}>
+								<label className="flex items-center" title={t(m.enabled ? "settings_disable_model" : "settings_enable_model")}>
 									<input
 										type="checkbox"
 										checked={m.enabled}
@@ -291,10 +286,10 @@ function ModelsGroup({ settings, dirty }: { settings: CuliqSettings; dirty: () =
 								<button
 									type="button"
 									className={DELETE_BTN}
-									title="Delete model"
+									title={t("settings_delete_model")}
 									onClick={(e) => { e.preventDefault(); e.stopPropagation(); onDelete(m.id); }}
 								>
-									delete
+									{t("settings_delete")}
 								</button>
 							</div>
 							<div className={`${MODEL_CONTROLS} ${m.enabled ? "" : "pointer-events-none"}`}>
@@ -305,14 +300,14 @@ function ModelsGroup({ settings, dirty }: { settings: CuliqSettings; dirty: () =
 									desc={toolLabel("screenshot")}
 								/>
 								<Field
-									label="Context window"
+									label={t("settings_context_window")}
 									type="number"
 									value={String(m.contextWindow ?? "")}
-									placeholder="Default: 64000"
+									placeholder={t("settings_context_window_placeholder")}
 									onInput={(v) => { m.contextWindow = v ? Number(v) : undefined; dirty(); }}
 								/>
 								<label className={CONTROL_LABEL}>
-									<span>Thinking</span>
+									<span>{t("chat_thinking")}</span>
 									<select
 										className={`${CONTROL} w-full`}
 										value={m.reasoning ?? ""}
@@ -320,7 +315,7 @@ function ModelsGroup({ settings, dirty }: { settings: CuliqSettings; dirty: () =
 										onChange={(e) => { m.reasoning = (e.target as HTMLSelectElement).value as any || undefined; dirty(); }}
 									>
 										{REASONING_LEVELS.map((l) => (
-											<option key={l.value} value={l.value}>{l.label}</option>
+											<option key={l.value} value={l.value}>{t(l.label)}</option>
 										))}
 									</select>
 								</label>
@@ -332,18 +327,18 @@ function ModelsGroup({ settings, dirty }: { settings: CuliqSettings; dirty: () =
 			<div className={`${ACTIONS} flex-wrap`}>
 				<div className="flex min-w-0 flex-1 flex-col gap-[6px]">
 					<label className={LABEL}>
-						<span>Add model</span>
+						<span>{t("settings_add_model")}</span>
 						<input
 							className={CONTROL}
 							type="text"
 							value={newModelName}
-							placeholder="model-name"
+							placeholder={t("settings_model_name_placeholder")}
 							onInput={(e) => setNewModelName((e.target as HTMLInputElement).value)}
 							onClick={(e) => e.stopPropagation()}
 						/>
 					</label>
 					<label className={LABEL}>
-						<span>Provider</span>
+						<span>{t("settings_provider")}</span>
 						<select
 							className={CONTROL}
 							value={newModelProvider}
@@ -356,7 +351,7 @@ function ModelsGroup({ settings, dirty }: { settings: CuliqSettings; dirty: () =
 						</select>
 					</label>
 				</div>
-				<button type="button" onClick={onAdd}>Add model</button>
+				<button type="button" onClick={onAdd}>{t("settings_add_model")}</button>
 			</div>
 		</details>
 	);
@@ -367,12 +362,10 @@ function ContextGroup({ settings, dirty }: { settings: CuliqSettings; dirty: () 
 
 	return (
 		<details className={GROUP}>
-			<summary className={SUMMARY}>Context management</summary>
-			<p className={HINT}>
-				Summarize old turns when the conversation nears the model's context window. The context window size is set per-model in the Models section.
-			</p>
+			<summary className={SUMMARY}>{t("settings_context_group")}</summary>
+			<p className={HINT}>{t("settings_context_hint")}</p>
 			<CheckRow
-				code="Auto-compress context"
+				code={t("settings_auto_compress")}
 				checked={cm.enabled}
 				onToggle={(v) => {
 					cm.enabled = v;
@@ -380,7 +373,7 @@ function ContextGroup({ settings, dirty }: { settings: CuliqSettings; dirty: () 
 				}}
 			/>
 			<Field
-				label="Trigger at (% of context window)"
+				label={t("settings_trigger_at")}
 				type="number"
 				value={String(Math.round(cm.thresholdRatio * 100))}
 				onInput={(v) => {
@@ -390,7 +383,7 @@ function ContextGroup({ settings, dirty }: { settings: CuliqSettings; dirty: () 
 				}}
 			/>
 			<Field
-				label="Keep recent turns verbatim"
+				label={t("settings_keep_turns")}
 				type="number"
 				value={String(cm.keepTurns)}
 				onInput={(v) => {
@@ -422,7 +415,7 @@ function SkillsGroup() {
 	const onImport = async () => {
 		const picker = (window as unknown as { showDirectoryPicker?: () => Promise<FileSystemDirectoryHandle> }).showDirectoryPicker;
 		if (!picker) {
-			fail("Directory picker is not supported in this browser.");
+			fail(t("settings_err_dir_picker"));
 			return;
 		}
 		try {
@@ -439,10 +432,10 @@ function SkillsGroup() {
 					scripts[entry.name] = await file.text();
 				}
 			}
-			if (!skillMd) throw new Error("The selected folder has no SKILL.md.");
+			if (!skillMd) throw new Error(t("settings_err_skill_md_missing"));
 			const skill = buildUserSkill(await skillMd.text(), scripts);
 			await saveUserSkill(skill);
-			ok(`imported ${skill.name}`);
+			ok(t("settings_status_imported", [skill.name]));
 			await refresh();
 		} catch (err) {
 			if (err instanceof DOMException && err.name === "AbortError") return;
@@ -452,7 +445,7 @@ function SkillsGroup() {
 
 	const onClawhub = async () => {
 		if (!chrome.downloads?.download) {
-			fail("Downloads API is not available.");
+			fail(t("settings_err_downloads"));
 			return;
 		}
 		let tabUrl: string | undefined;
@@ -464,12 +457,12 @@ function SkillsGroup() {
 			return;
 		}
 		if (!tabUrl) {
-			fail("Could not read the active tab URL.");
+			fail(t("settings_err_no_tab_url"));
 			return;
 		}
 		const slug = parseClawHubSlug(tabUrl);
 		if (!slug) {
-			fail("Not a ClawHub skill page (expected clawhub.ai/<owner>/skills/<slug>).");
+			fail(t("settings_err_not_clawhub"));
 			return;
 		}
 		try {
@@ -478,7 +471,7 @@ function SkillsGroup() {
 				filename: `${slug}.zip`,
 				conflictAction: "uniquify",
 			});
-			ok(`downloading ${slug}.zip (#${downloadId})`);
+			ok(t("settings_status_downloading", [`${slug}.zip`, String(downloadId)]));
 		} catch (err) {
 			failErr(err);
 		}
@@ -496,33 +489,25 @@ function SkillsGroup() {
 
 	return (
 		<details className={GROUP}>
-			<summary className={SUMMARY}>Skills</summary>
-			<p className={HINT}>
-				Skills bundle reusable instructions and optional script files (AgentSkills format: a folder with SKILL.md whose
-				frontmatter has `name` and `description`). Scripts may be in any language and are imported for reference only — they
-				are not executed. Import a folder, or download a skill's zip from a ClawHub skill page (then unzip and import it).
-				Treat third-party skills as untrusted code.
-			</p>
-			<p className="settings-note">
-				Skills are reference-only. For executable, typed, distributable capabilities, use <strong>Custom tools</strong> (built
-				with <code>@culiq/sandbox</code>, installed from npm or a folder) — see the Custom tools section above.
-			</p>
+			<summary className={SUMMARY}>{t("settings_skills")}</summary>
+			<p className={HINT}>{t("settings_skills_hint")}</p>
+			<p className="settings-note">{t("settings_skills_note")}</p>
 			<div className={ACTIONS}>
 				<StatusLine status={status} />
 				<button type="button" onClick={() => void onImport()}>
-					Import skill folder…
+					{t("settings_import_skill")}
 				</button>
 				<button
 					type="button"
-					title="If the active tab is a ClawHub skill page (clawhub.ai/<owner>/skills/<slug>), download the skill's zip archive."
+					title={t("settings_download_skill_title")}
 					onClick={() => void onClawhub()}
 				>
-					Download skill from current tab
+					{t("settings_download_skill")}
 				</button>
 			</div>
 			<div className={LIST}>
 				{skills === null ? null : skills.length === 0 ? (
-					<p>No skills installed yet.</p>
+					<p>{t("settings_no_skills")}</p>
 				) : (
 					skills.map((skill) => (
 						<CheckRow
@@ -532,7 +517,7 @@ function SkillsGroup() {
 							disabled={skill.source === "builtin"}
 							onToggle={(v) => void onToggle(skill.name, v)}
 						>
-							<span className={DESC}>: {skill.source === "builtin" ? "builtin" : "user"}</span>
+							<span className={DESC}>: {t(skill.source === "builtin" ? "settings_builtin" : "settings_user")}</span>
 							<span className={DESC}> {skill.description}</span>
 							{skill.source === "user" && (
 								<button
@@ -544,7 +529,7 @@ function SkillsGroup() {
 										void onDelete(skill.name);
 									}}
 								>
-									delete
+									{t("settings_delete")}
 								</button>
 							)}
 						</CheckRow>
@@ -601,17 +586,17 @@ function McpServersGroup() {
 		const trimmedName = name.trim();
 		const trimmedUrl = url.trim();
 		if (!trimmedName || !trimmedUrl) {
-			fail("Enter a name and URL.");
+			fail(t("settings_err_enter_name_url"));
 			return;
 		}
 		if (servers?.some((s) => s.name === trimmedName)) {
-			fail(`A server named "${trimmedName}" already exists.`);
+			fail(t("settings_err_dup_server", [trimmedName]));
 			return;
 		}
 		await persist([...(servers ?? []), { name: trimmedName, url: trimmedUrl, enabled: false, transport }]);
 		setName("");
 		setUrl("");
-		ok(`added ${trimmedName}`);
+		ok(t("settings_status_added", [trimmedName]));
 	};
 
 	const onToggle = async (server: McpServerConfig, enabled: boolean) => {
@@ -625,49 +610,44 @@ function McpServersGroup() {
 	};
 
 	const onTest = async (server: McpServerConfig) => {
-		ok(`testing ${server.name}…`);
+		ok(t("settings_status_testing", [server.name]));
 		const result = await testMcpConnection(server.url, server.transport);
 		if (result.ok) {
-			ok(`${server.name}: connected (${result.serverName}), ${result.toolCount} tools`);
+			ok(t("settings_status_connected", [server.name, result.serverName, String(result.toolCount)]));
 		} else {
-			fail(`${server.name}: ${result.error}`);
+			fail(t("settings_status_failed", [server.name, result.error]));
 		}
 	};
 
 	return (
 		<details className={GROUP}>
-			<summary className={SUMMARY}>MCP servers</summary>
-			<p className={HINT}>
-				Connect to Model Context Protocol servers. Their tools are exposed to the agent as <code>server-tool</code> and toggle
-				per server. Streamable HTTP is the modern transport; SSE is legacy. The URL must include the server's endpoint path
-				(e.g. <code>…/mcp</code> for streamable HTTP, <code>…/sse</code> for SSE) — a bare hostname won't work. Treat MCP
-				servers as untrusted third-party code with external side effects; only enable servers you trust.
-			</p>
+			<summary className={SUMMARY}>{t("settings_mcp")}</summary>
+			<p className={HINT}>{t("settings_mcp_hint")}</p>
 			<div className={ACTIONS}>
 				<StatusLine status={status} />
 			</div>
-			<Field label="Name" type="text" value={name} placeholder="github" onInput={setName} />
-			<Field label="URL" type="text" value={url} placeholder="https://localhost:3001/mcp" onInput={setUrl} />
+			<Field label={t("settings_name")} type="text" value={name} placeholder="github" onInput={setName} />
+			<Field label={t("settings_url")} type="text" value={url} placeholder="https://localhost:3001/mcp" onInput={setUrl} />
 			<label className={LABEL}>
-				<span>Transport</span>
+				<span>{t("settings_transport")}</span>
 				<select
 					className={CONTROL}
 					value={transport}
 					onChange={(e) => setTransport((e.target as HTMLSelectElement).value as McpTransport)}
 					onClick={(e) => e.stopPropagation()}
 				>
-					<option value="http">Streamable HTTP</option>
-					<option value="sse">SSE (legacy)</option>
+					<option value="http">{t("settings_transport_http")}</option>
+					<option value="sse">{t("settings_transport_sse")}</option>
 				</select>
 			</label>
 			<div className={ACTIONS}>
 				<button type="button" onClick={() => void onAdd()}>
-					Add server
+					{t("settings_add_server")}
 				</button>
 			</div>
 			<div className={LIST}>
 				{servers === null ? null : servers.length === 0 ? (
-					<p>No MCP servers configured yet.</p>
+					<p>{t("settings_no_mcp")}</p>
 				) : (
 					servers.map((server) => (
 						<CheckRow
@@ -681,26 +661,26 @@ function McpServersGroup() {
 							<button
 								type="button"
 								className={DELETE_BTN}
-								title="Test connection"
+								title={t("settings_test_title")}
 								onClick={(e) => {
 									e.preventDefault();
 									e.stopPropagation();
 									void onTest(server);
 								}}
 							>
-								test
+								{t("settings_test")}
 							</button>
 							<button
 								type="button"
 								className={DELETE_BTN}
-								title="Delete server"
+								title={t("settings_delete_server")}
 								onClick={(e) => {
 									e.preventDefault();
 									e.stopPropagation();
 									void onDelete(server);
 								}}
 							>
-								delete
+								{t("settings_delete")}
 							</button>
 						</CheckRow>
 					))
@@ -731,17 +711,17 @@ function LocalToolsGroup({ settings, dirty }: { settings: CuliqSettings; dirty: 
 		try {
 			const [tab] = await chrome.tabs.query({ active: true, lastFocusedWindow: true });
 			const url = tab?.url;
-			if (!url) throw new Error("No active tab URL.");
+			if (!url) throw new Error(t("settings_err_no_active_tab"));
 			const m = /npmjs\.com\/package\/([^/?#]+)(?:\/v\/([^/?#]+))?/.exec(url);
-			if (!m) throw new Error("Open an npm package page (npmjs.com/package/<name>) first.");
+			if (!m) throw new Error(t("settings_err_open_npm"));
 			const pkg = decodeURIComponent(m[1]);
 			const version = m[2] ? `@${m[2]}` : "";
 			const base = `https://cdn.jsdelivr.net/npm/${pkg}${version}`;
 			const sres = await fetch(`${base}/culiq-tool.js`);
-			if (!sres.ok) throw new Error(`culiq-tool.js not found in ${pkg} (is this a Culiq tool package?)`);
+			if (!sres.ok) throw new Error(t("settings_err_not_tool_package", [pkg]));
 			const artifact = await sres.text();
 			const metas = extractMetaFromArtifact(artifact);
-			if (metas.length === 0) throw new Error(`Failed to extract metadata from ${pkg}/culiq-tool.js`);
+			if (metas.length === 0) throw new Error(t("settings_err_meta", [`${pkg}/culiq-tool.js`]));
 			const pkgName = metas[0].name;
 			const tools = metas.map((m) => ({
 				toolName: m.toolName,
@@ -752,8 +732,7 @@ function LocalToolsGroup({ settings, dirty }: { settings: CuliqSettings; dirty: 
 			}));
 			await saveCustomToolPackage(pkgName, artifact, tools);
 			chrome.runtime.sendMessage({ type: "reload_custom_tools" }).catch(() => {});
-			const count = metas.length;
-			ok(`imported ${pkgName} (${count} tool${count > 1 ? "s" : ""})`);
+			ok(t("settings_status_imported_count", [pkgName, String(metas.length)]));
 			await refresh();
 		} catch (err) {
 			failErr(err);
@@ -763,7 +742,7 @@ function LocalToolsGroup({ settings, dirty }: { settings: CuliqSettings; dirty: 
 	const onImport = async () => {
 		const picker = (window as unknown as { showDirectoryPicker?: () => Promise<FileSystemDirectoryHandle> }).showDirectoryPicker;
 		if (!picker) {
-			fail("Directory picker is not supported in this browser.");
+			fail(t("settings_err_dir_picker"));
 			return;
 		}
 		try {
@@ -776,9 +755,9 @@ function LocalToolsGroup({ settings, dirty }: { settings: CuliqSettings; dirty: 
 					break;
 				}
 			}
-			if (!js) throw new Error("Folder must contain culiq-tool.js.");
+			if (!js) throw new Error(t("settings_err_culiq_tool_missing"));
 			const metas = extractMetaFromArtifact(js);
-			if (metas.length === 0) throw new Error("Failed to extract metadata from culiq-tool.js.");
+			if (metas.length === 0) throw new Error(t("settings_err_meta", ["culiq-tool.js"]));
 			const pkgName = metas[0].name;
 			const tools = metas.map((m) => ({
 				toolName: m.toolName,
@@ -789,8 +768,7 @@ function LocalToolsGroup({ settings, dirty }: { settings: CuliqSettings; dirty: 
 			}));
 			await saveCustomToolPackage(pkgName, js, tools);
 			chrome.runtime.sendMessage({ type: "reload_custom_tools" }).catch(() => {});
-			const count = metas.length;
-			ok(`imported ${pkgName} (${count} tool${count > 1 ? "s" : ""})`);
+			ok(t("settings_status_imported_count", [pkgName, String(metas.length)]));
 			await refresh();
 		} catch (err) {
 			if (err instanceof DOMException && err.name === "AbortError") return;
@@ -806,30 +784,26 @@ function LocalToolsGroup({ settings, dirty }: { settings: CuliqSettings; dirty: 
 
 	return (
 		<details className={GROUP}>
-			<summary className={SUMMARY}>Custom tools</summary>
-			<p className={HINT}>
-				Executable, typed tools built with <code>@culiq/sandbox</code>. On an npm package page, click
-				"Load from npm page" to install it; or import a folder containing <code>culiq-tool.js</code>.
-				These settings control the default state. Use the "Tools" button in the chat input to toggle tools per message (does not change these settings).
-			</p>
+			<summary className={SUMMARY}>{t("settings_custom_tools")}</summary>
+			<p className={HINT}>{t("settings_custom_tools_hint")}</p>
 			<div className={ACTIONS}>
 				<StatusLine status={status} />
 				<button type="button" onClick={() => void onNpmPage()}>
-					Load from npm page (current tab)
+					{t("settings_load_npm")}
 				</button>
 				<button type="button" onClick={() => void onImport()}>
-					Import folder…
+					{t("settings_import_folder")}
 				</button>
 			</div>
 			<div className={LIST}>
 				{tools === null ? null : tools.length === 0 ? (
-					<p>No custom tools installed yet.</p>
+					<p>{t("settings_no_tools")}</p>
 				) : (
-				tools.map((t) => (
-						<div className="capability" key={t.toolName}>
-							<code>{t.toolName}</code>
-							{t.name !== t.toolName && <span className={DESC}> ({t.name})</span>}
-							<span className={DESC}> {t.description}</span>
+				tools.map((tool) => (
+						<div className="capability" key={tool.toolName}>
+							<code>{tool.toolName}</code>
+							{tool.name !== tool.toolName && <span className={DESC}> ({tool.name})</span>}
+							<span className={DESC}> {tool.description}</span>
 							<div className="flex flex-col gap-[2px] flex-shrink-0">
 								<button
 									type="button"
@@ -837,28 +811,28 @@ function LocalToolsGroup({ settings, dirty }: { settings: CuliqSettings; dirty: 
 									onClick={(e) => {
 										e.preventDefault();
 										const disabled = settings.disabledTools;
-										settings.disabledTools = disabled.includes(t.toolName)
-											? disabled.filter((n) => n !== t.toolName)
-											: [...disabled, t.toolName];
+										settings.disabledTools = disabled.includes(tool.toolName)
+											? disabled.filter((n) => n !== tool.toolName)
+											: [...disabled, tool.toolName];
 										dirty();
 									}}
 								>
-									{settings.disabledTools.includes(t.toolName) ? "enable" : "disable"}
+									{t(settings.disabledTools.includes(tool.toolName) ? "settings_enable" : "settings_disable")}
 								</button>
-								{t.source === "user" ? (
+								{tool.source === "user" ? (
 									<button
 										type="button"
 										className={DELETE_BTN}
 										onClick={(e) => {
 											e.preventDefault();
 											e.stopPropagation();
-											void onDelete(t.name);
+											void onDelete(tool.name);
 										}}
 									>
-										delete
+										{t("settings_delete")}
 									</button>
 								) : (
-									<span className={DESC}>(builtin)</span>
+									<span className={DESC}>{t("settings_builtin_tag")}</span>
 								)}
 							</div>
 						</div>
@@ -872,19 +846,17 @@ function LocalToolsGroup({ settings, dirty }: { settings: CuliqSettings; dirty: 
 function SearchAndSubAgentGroup({ settings, dirty }: { settings: CuliqSettings; dirty: () => void }) {
 	return (
 		<details className={GROUP}>
-			<summary className={SUMMARY}>Sub-agent</summary>
-			<p className={HINT}>
-				Optional model for the `subtask` sub-agent. Leave empty to use the main model.
-			</p>
+			<summary className={SUMMARY}>{t("settings_subagent")}</summary>
+			<p className={HINT}>{t("settings_subagent_hint")}</p>
 			<label className={LABEL}>
-				<span>Sub-agent model</span>
+				<span>{t("settings_subagent_model")}</span>
 				<select
 					className={CONTROL}
 					value={settings.subAgentModel}
 					onClick={(e) => e.stopPropagation()}
 					onChange={(e) => { settings.subAgentModel = (e.target as HTMLSelectElement).value; dirty(); }}
 				>
-					<option value="">Use main model</option>
+					<option value="">{t("settings_use_main_model")}</option>
 					{settings.models.filter((m) => m.enabled).map((m) => (
 						<option key={m.id} value={m.id}>
 							{settings.providers.find((p) => p.id === m.providerId)?.name ?? m.providerId}: {m.name}
@@ -899,24 +871,24 @@ function SearchAndSubAgentGroup({ settings, dirty }: { settings: CuliqSettings; 
 function InterfaceGroup({ settings, dirty }: { settings: CuliqSettings; dirty: () => void }) {
 	return (
 		<details className={GROUP}>
-			<summary className={SUMMARY}>Interface</summary>
+			<summary className={SUMMARY}>{t("settings_interface")}</summary>
 			<CheckRow
-				code="expand-thinking"
+				code={t("settings_expand_thinking")}
 				checked={settings.expandThinking}
 				onToggle={(v) => {
 					settings.expandThinking = v;
 					dirty();
 				}}
-				desc="show agent thinking content expanded by default"
+				desc={t("settings_expand_thinking_desc")}
 			/>
 			<CheckRow
-				code="enter-newline"
+				code={t("settings_enter_newline")}
 				checked={settings.enterNewline}
 				onToggle={(v) => {
 					settings.enterNewline = v;
 					dirty();
 				}}
-				desc="Enter inserts a newline; send with the button or Ctrl/Cmd+Enter"
+				desc={t("settings_enter_newline_desc")}
 			/>
 		</details>
 	);
@@ -944,7 +916,7 @@ export function SettingsView() {
 		try {
 			await saveSettings(settings);
 			setSaveState("ok");
-			setSaveMsg("saved");
+			setSaveMsg(t("settings_saved"));
 		} catch (err) {
 			setSaveState("err");
 			setSaveMsg(err instanceof Error ? err.message : String(err));
@@ -966,7 +938,7 @@ export function SettingsView() {
 					{saveMsg}
 				</span>
 				<button type="button" disabled={saveState === "saving"} onClick={() => void onSave()}>
-					Save
+					{t("settings_save")}
 				</button>
 			</div>
 		</>
