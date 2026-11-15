@@ -94,7 +94,7 @@ export const TOOL_CATALOG = {
 	},
 	use_skill: {
 		description:
-			"Access a skill's files (see <available_skills>): omit `file` for the skill index (truncated instructions + file listing), or pass `file` to read a specific file. Skills encode reusable workflows — browse and read files as needed.",
+			"Read a skill's instructions (see <available_skills>). A skill is a reusable prompt: call this with its name to load the full text, then follow it. Call it only when the skill is relevant to the current task.",
 		uiLabel: "tool_label_use_skill",
 	},
 	sandbox_exec: {

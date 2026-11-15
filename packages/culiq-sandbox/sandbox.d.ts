@@ -190,8 +190,8 @@ export interface CuliqSandbox extends EventTarget {
 	/** Navigate to a URL. */
 	navigate(options: { url: string; newTab?: boolean; waitForLoad?: boolean }): Promise<string>;
 
-	/** Use a skill. */
-	useSkill(options: { name: string; file?: string; maxChars?: number }): Promise<string>;
+	/** Read a skill's instructions. */
+	useSkill(options: { name: string; maxChars?: number }): Promise<string>;
 
 	/**
 	 * Fetch a URL, load in a tab, and extract content.

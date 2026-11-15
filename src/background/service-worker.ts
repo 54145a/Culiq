@@ -224,12 +224,13 @@ async function handleChat(msg: Extract<PanelToBg, { type: "chat_send" }>, send: 
 					...(pageShare?.blocks ?? []),
 				];
 
-				// Inject selected skills' SKILL.md content into this message.
+				// Inject the selected skills' instructions into this message. The
+				// frontmatter is metadata, so only the body reaches the model.
 				if (msg.enabledSkills?.length) {
 					for (const name of msg.enabledSkills) {
 						const skill = await getSkill(name);
 						if (skill) {
-							extra.push({ type: "text", text: `[skill: ${skill.name}]\n${skill.content}` });
+							extra.push({ type: "text", text: `[skill: ${skill.name}]\n${skill.instructions}` });
 						}
 					}
 				}

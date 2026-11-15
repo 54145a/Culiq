@@ -146,7 +146,7 @@ export const BRIDGE_SPEC: Record<string, BridgeSpecEntry> = {
 		navigateTool,
 	),
 	useSkill: bridge(
-		"Access a skill's index or a file within it (identical to the `use_skill` tool). Omit `file` for the index, or set `file` (e.g. 'SKILL.md') to read it.",
+		"Read a skill's instructions (identical to the `use_skill` tool).",
 		(args) => {
 			const opts = optsOf(args, "useSkill");
 			return useSkillTool.execute({ ...opts, name: requireString(opts, "name", "useSkill") } as never).then(toolText);

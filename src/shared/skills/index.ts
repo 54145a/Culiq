@@ -7,22 +7,15 @@ export interface Skill {
 	id: string;
 	name: string;
 	description: string;
-	/** Full SKILL.md content (frontmatter + body). */
+	/** The SKILL.md body, without frontmatter. This is the reusable prompt. */
+	instructions: string;
+	/** The SKILL.md file as written, frontmatter included. Only used to persist it back. */
 	content: string;
-	/** Script files: file name -> source. */
-	scripts: Record<string, string>;
 	/** "builtin" ships with the extension; "user" is installed into OPFS. */
 	source: "builtin" | "user";
 	enabled: boolean;
 	createdAt: number;
 	updatedAt: number;
-	version?: string;
-	author?: string;
-	license?: string;
-	dependsOn?: string[];
-	tools?: string[];
-	triggers?: string[];
-	keywords?: string[];
 }
 
 const SKILLS_DIR = "skills";
@@ -63,38 +56,21 @@ export async function getUserSkill(name: string): Promise<Skill | undefined> {
 		updatedAt: 0,
 	};
 
-	const scripts: Record<string, string> = {};
-	const files = await listDir(skillDir(name));
-	for (const file of files) {
-		if (file === "SKILL.md") continue;
-		scripts[file] = await readText(skillFilePath(name, file)) ?? "";
-	}
-
 	return {
 		id: `user:${parsed.name}`,
 		name: parsed.name,
 		description: parsed.description,
+		instructions: parsed.body,
 		content,
-		scripts,
 		source: "user",
 		enabled: meta.enabled,
 		createdAt: meta.createdAt,
 		updatedAt: meta.updatedAt,
-		version: parsed.version,
-		author: parsed.author,
-		license: parsed.license,
-		dependsOn: parsed.dependsOn,
-		tools: parsed.tools,
-		triggers: parsed.triggers,
-		keywords: parsed.keywords,
 	};
 }
 
 export async function saveUserSkill(skill: Skill): Promise<void> {
 	await write(skillFilePath(skill.name, "SKILL.md"), skill.content);
-	for (const [file, source] of Object.entries(skill.scripts)) {
-		await write(skillFilePath(skill.name, file), source);
-	}
 	await setSkillMeta(skill.name, {
 		source: "user",
 		enabled: skill.enabled,
@@ -147,26 +123,19 @@ function escapeXml(value: string): string {
 
 export { parseSkillMarkdown };
 
-/** Parse a skill folder's SKILL.md content into a user-installable Skill. */
-export function buildUserSkill(content: string, scripts: Record<string, string>): Skill {
+/** Parse a SKILL.md file into a user-installable Skill. */
+export function buildUserSkill(content: string): Skill {
 	const parsed = parseSkillMarkdown(content);
 	const now = Date.now();
 	return {
 		id: `user:${parsed.name}`,
 		name: parsed.name,
 		description: parsed.description,
+		instructions: parsed.body,
 		content,
-		scripts,
 		source: "user",
 		enabled: true,
 		createdAt: now,
 		updatedAt: now,
-		version: parsed.version,
-		author: parsed.author,
-		license: parsed.license,
-		dependsOn: parsed.dependsOn,
-		tools: parsed.tools,
-		triggers: parsed.triggers,
-		keywords: parsed.keywords,
 	};
 }

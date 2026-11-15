@@ -36,7 +36,7 @@
 - **上下文压缩** —— agent loop 内按 turn 估算 token 用量（tokenx），超过上下文窗口阈值时把最旧的轮次交给 LLM 摘要，保留最近的轮次原文，保证 AI / tool result 消息配对完整
 - **Content script** —— 注入到所有页面，承担 DOM 操作（read_dom / click / type 等）
 - **Page execution worlds** —— 按需通过 `chrome.scripting.executeScript` 在 MAIN 或 ISOLATED world 执行代码，让 `eval_js` 访问页面 globals、框架内部状态或隔离的 DOM 环境
-- **Skills** —— 技能由用户从本地文件夹导入存入 **OPFS**（Origin Private File System，扩展私有、origin 隔离；`skills/<name>/SKILL.md` + 文件），元数据（enabled 等）存 `chrome.storage.local`；`use_skill` 以虚拟文件系统方式访问技能文件（先索引、再按需读取单个文件，读取可截断），脚本源码暂不执行、仅供模型参考
+- **Skills** —— 技能就是一段可复用的提示词。技能由用户从本地文件夹导入存入 **OPFS**（Origin Private File System，扩展私有、origin 隔离；`skills/<name>/SKILL.md`），元数据（enabled 等）存 `chrome.storage.local`；只保留 markdown 正文，由 `use_skill` 按需加载（可截断）。技能是纯文本，不会被执行
 - **Sandbox** —— `sandbox_exec` 在从静态扩展文件加载的专用 Worker（无 chrome.* 最小权限）中执行 Agent 提供的 JS；沙箱暴露 OPFS 辅助方法（`sandbox.write`、`sandbox.file`、`sandbox.dir`、`sandbox.tree`）、`sandbox.fetch` 与白名单 chrome 桥（Worker 侧代理 → postMessage → SW 执行真实 chrome.*，白名单 + 参数校验）。API 声明以紧凑 .d.ts 注入 system prompt，`sandbox.docs(name)` 按需返回详情；Worker 单 turn 内持久（SW 挂起即终止），跨 turn 状态落到 OPFS。Worker 跑在面板内的隐藏 iframe 里（窗口上下文——Chrome 的 service worker 无法 `new Worker`），因此 Chrome 与 Firefox 机制完全一致；单面板守卫确保只存在一个宿主 iframe
 
 ### 安装
@@ -96,7 +96,7 @@ pnpm run build         # 同时产出 dist-chrome/ 和 dist-firefox/
 
 **Skills**：在 **Settings → Skills** 中管理技能。扩展默认不内置任何技能。**Import skill folder…** 从本地选择包含 `SKILL.md`（AgentSkills 格式，frontmatter 需含 `name` 与 `description`）和可选脚本文件的文件夹导入，脚本语言不限。
 
-用户技能可单独启用 / 禁用或删除。导入的脚本暂不执行，仅随 `use_skill` 逐文件提供给模型参考；如需对技能文件施加修改（打补丁、写内容），模型可通过 `sandbox_exec` 的 `sandbox.write` 直接读写 OPFS（如 `sandbox.write("skills/<name>/SKILL.md", content)`）。第三方技能视为未信任代码，导入前请先审阅。
+用户技能可单独启用 / 禁用或删除。导入时只读取 `SKILL.md`，文件夹里的其他文件会被忽略，任何内容都不会被执行。如需修改技能，模型可通过 `sandbox_exec` 的 `sandbox.write` 直接读写 OPFS（如 `sandbox.write("skills/<name>/SKILL.md", content)`）。第三方技能视为未信任代码，导入前请先审阅。
 
 **MCP servers**：在 **Settings → MCP servers** 中管理。按「名称 + URL + 传输层（Streamable HTTP 或旧式 SSE）」添加服务器并启用，其工具即会以 `server-tool` 形式提供给 Agent；**Test** 可验证连通性并显示暴露的工具数量。每轮对话开始时为已启用的服务器建立全新连接、结束时关闭。MCP 服务器是可能有外部副作用的第三方代码，请只启用你信任的服务器。
 

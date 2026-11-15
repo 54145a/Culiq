@@ -425,19 +425,14 @@ function SkillsGroup() {
 		try {
 			const dir = await picker();
 			let skillMd: File | undefined;
-			const scripts: Record<string, string> = {};
 			const entries = (dir as unknown as { values: () => AsyncIterableIterator<{ kind: string; name: string; getFile: () => Promise<File> }> }).values();
 			for await (const entry of entries) {
-				if (entry.kind !== "file") continue;
-				if (entry.name === "SKILL.md") {
-					skillMd = await entry.getFile();
-				} else if (!entry.name.startsWith(".")) {
-					const file = await entry.getFile();
-					scripts[entry.name] = await file.text();
-				}
+				if (entry.kind !== "file" || entry.name !== "SKILL.md") continue;
+				skillMd = await entry.getFile();
+				break;
 			}
 			if (!skillMd) throw new Error(t("settings_err_skill_md_missing"));
-			const skill = buildUserSkill(await skillMd.text(), scripts);
+			const skill = buildUserSkill(await skillMd.text());
 			await saveUserSkill(skill);
 			ok(t("settings_status_imported", [skill.name]));
 			await refresh();

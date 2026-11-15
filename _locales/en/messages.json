@@ -387,7 +387,7 @@
 		"message": "Skills"
 	},
 	"settings_skills_hint": {
-		"message": "Skills bundle reusable instructions and optional script files (AgentSkills format: a folder with SKILL.md whose frontmatter has name and description). Scripts may be in any language and are imported for reference only — they are not executed. Treat third-party skills as untrusted code."
+		"message": "A skill is a reusable prompt (AgentSkills format: a folder with SKILL.md whose frontmatter has name and description). Only SKILL.md is imported; other files are ignored and nothing is executed. Treat third-party skills as untrusted text."
 	},
 	"settings_skills_note": {
 		"message": "Skills are reference-only. For executable, typed, distributable capabilities, use Custom tools (built with @culiq/sandbox, installed from npm or a folder) — see the Custom tools section above."

@@ -1,23 +1,17 @@
-import { sliceByTokens } from "tokenx";
 import { getSkill, listSkills } from "@shared/skills";
 import type { AgentTool } from "../../types";
 import { defineTool } from "../catalog";
 
-const INDEX_TOKEN_CAP = 8000;
-const DEFAULT_FILE_MAX_CHARS = 8_000;
+const DEFAULT_MAX_CHARS = 8_000;
 
 export const useSkillTool: AgentTool = defineTool("use_skill", {
 	parameters: {
 		type: "object",
 		properties: {
-			name: { type: "string", description: "Skill name to access." },
-			file: {
-				type: "string",
-				description: "Optional file within the skill (e.g. 'SKILL.md' or 'scripts/hook.js'). Omit to get the skill index.",
-			},
+			name: { type: "string", description: "Skill name to read." },
 			maxChars: {
 				type: "number",
-				description: `Truncate file content to this many chars. Default ${DEFAULT_FILE_MAX_CHARS}.`,
+				description: `Truncate the instructions to this many chars. Default ${DEFAULT_MAX_CHARS}.`,
 			},
 		},
 		required: ["name"],
@@ -39,46 +33,14 @@ export const useSkillTool: AgentTool = defineTool("use_skill", {
 			};
 		}
 
-		const maxChars = typeof args.maxChars === "number" ? Math.max(100, Math.floor(args.maxChars)) : DEFAULT_FILE_MAX_CHARS;
-		const file = args.file !== undefined ? String(args.file) : undefined;
-
-		if (file !== undefined) {
-			const source = file === "SKILL.md" ? skill.content : skill.scripts[file];
-			if (source === undefined) {
-				const files = ["SKILL.md", ...Object.keys(skill.scripts)].join(", ");
-				return {
-					content: [{ type: "text", text: `File not found: ${skill.name}/${file}\nFiles: ${files}` }],
-					isError: true,
-				};
-			}
-			let text = source;
-			const truncated = text.length > maxChars;
-			if (truncated) text = `${text.slice(0, maxChars)}\n…[truncated ${text.length - maxChars} more chars]`;
-			return {
-				content: [{ type: "text", text: `# ${skill.name}/${file} (${source.length} chars${truncated ? ", truncated" : ""})\n\n${text}` }],
-			};
-		}
-
-		const body = sliceByTokens(skill.content, 0, INDEX_TOKEN_CAP);
-		const bodyTruncated = body.length < skill.content.length;
-		const files = ["SKILL.md", ...Object.keys(skill.scripts)];
-		const listing = files
-			.map((f) => {
-				const size = f === "SKILL.md" ? skill.content.length : (skill.scripts[f] ?? "").length;
-				return `- ${f} (${size} chars)`;
-			})
-			.join("\n");
+		const maxChars = typeof args.maxChars === "number" ? Math.max(100, Math.floor(args.maxChars)) : DEFAULT_MAX_CHARS;
+		const truncated = skill.instructions.length > maxChars;
+		const text = truncated
+			? `${skill.instructions.slice(0, maxChars)}\n…[truncated ${skill.instructions.length - maxChars} more chars]`
+			: skill.instructions;
 
 		return {
-			content: [
-				{
-					type: "text",
-					text:
-						`# Skill: ${skill.name}\n${skill.description}\n\n${body}` +
-						(bodyTruncated ? "\n\n[SKILL.md truncated; read it fully with file=\"SKILL.md\"]" : "") +
-						`\n\nFiles:\n${listing}\n\nRead any file with file="<name>".`,
-				},
-			],
+			content: [{ type: "text", text }],
 		};
 	},
 });
