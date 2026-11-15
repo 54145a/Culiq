@@ -80,6 +80,13 @@ export interface CuliqSandbox {
 	/** Recursively list all files and directories under a path. */
 	tree(path?: string): Promise<string>;
 
+	/**
+	 * Read a file from OPFS and return it as a data URL (`data:<mime>;base64,...`).
+	 * The result can be passed straight to `fetch()` in the isolated world.
+	 * Returns null when the file does not exist. Do not log it — the URL can be very long.
+	 */
+	dataUrl(path: string, mime: string): Promise<string | null>;
+
 	// ── Fetch (CORS-free via extension context) ─────────────────────────────
 
 	/**
@@ -122,14 +129,39 @@ export interface CuliqSandbox {
 	 * @param options.mode - Output mode: "markdown" (default), "html", "readable_html", or "outline".
 	 * @param options.selector - CSS selector to limit scope.
 	 * @param options.maxChars - Truncate output.
+	 * @param options.waitFor - CSS selector to wait for before reading, for client-rendered pages whose data arrives after load.
+	 * @param options.waitTimeoutMs - How long to wait for `waitFor`. Default 10000.
 	 */
-	readDom(options?: { mode?: ReadDomMode; selector?: string; maxChars?: number }): Promise<string>;
+	readDom(options?: {
+		mode?: ReadDomMode;
+		selector?: string;
+		maxChars?: number;
+		waitFor?: string;
+		waitTimeoutMs?: number;
+	}): Promise<string>;
 
-	/** Click an element on the active page. */
-	click(options: { selector: string; index?: number }): Promise<string>;
+	/**
+	 * Click an element on the active page.
+	 * @param options.selector - CSS selector.
+	 * @param options.targetText - Pick the match whose visible text contains this string, when the selector matches several elements.
+	 * @param options.index - Pick the Nth match (0-based), when `targetText` is not given.
+	 */
+	click(options: { selector: string; targetText?: string; index?: number }): Promise<string>;
 
-	/** Type text into an input on the active page. */
-	type(options: { selector: string; text: string; submit?: boolean; clear?: boolean }): Promise<string>;
+	/**
+	 * Type text into an input on the active page.
+	 * @param options.text - The text to type.
+	 * @param options.targetText - Pick the match whose visible text contains this string, when the selector matches several elements.
+	 * @param options.index - Pick the Nth match (0-based), when `targetText` is not given.
+	 */
+	type(options: {
+		selector: string;
+		text: string;
+		targetText?: string;
+		index?: number;
+		submit?: boolean;
+		clear?: boolean;
+	}): Promise<string>;
 
 	/** Navigate to a URL. */
 	navigate(options: { url: string; newTab?: boolean; waitForLoad?: boolean }): Promise<string>;
@@ -141,10 +173,25 @@ export interface CuliqSandbox {
 	 * Fetch a URL, load in a tab, and extract content.
 	 * @param options.url - The URL to fetch.
 	 * @param options.mode - Output mode: "markdown" (default), "html", "readable_html", or "outline".
+	 * @param options.newTab - Open in a new tab (default true). Set false to navigate the current tab.
+	 * @param options.afterLoad - "close" for a one-shot read, "open" (default) to keep the tab for follow-up calls.
 	 * @param options.maxChars - Truncate output.
 	 * @param options.selector - CSS selector to limit content scope.
+	 * @param options.waitFor - CSS selector to wait for before extracting, for client-rendered pages.
+	 * @param options.waitTimeoutMs - How long to wait for `waitFor`. Default 10000.
+	 * @param options.probeMime - HEAD-probe the URL and refuse non-textual content types. Default true.
 	 */
-	fetchUrl(options: { url: string; mode?: ReadDomMode; maxChars?: number; selector?: string }): Promise<string>;
+	fetchUrl(options: {
+		url: string;
+		mode?: ReadDomMode;
+		newTab?: boolean;
+		afterLoad?: AfterLoad;
+		maxChars?: number;
+		selector?: string;
+		waitFor?: string;
+		waitTimeoutMs?: number;
+		probeMime?: boolean;
+	}): Promise<string>;
 
 	/** List open tabs. */
 	listTabs(options?: { max?: number }): Promise<string>;
@@ -152,8 +199,12 @@ export interface CuliqSandbox {
 	/** Switch to a tab. */
 	switchTab(options: { tabId: number }): Promise<string>;
 
-	/** Reload a tab (defaults to the active tab). */
-	reloadTab(options?: { tabId?: number; bypassCache?: boolean }): Promise<string>;
+	/**
+	 * Reload a tab (defaults to the active tab).
+	 * @param options.bypassCache - Force a hard reload that skips the cache.
+	 * @param options.waitForLoad - Wait for the page to finish loading. Default true.
+	 */
+	reloadTab(options?: { tabId?: number; bypassCache?: boolean; waitForLoad?: boolean }): Promise<string>;
 
 	/** Run a subtask. */
 	subtask(options: { task: string }): Promise<string>;

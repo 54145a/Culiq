@@ -1,0 +1,127 @@
+/**
+ * Keeps the published `@culiq/sandbox` declarations in step with the tools they
+ * describe.
+ *
+ * The package is a types-only module shipped to npm for custom-tool authors, so
+ * its `.d.ts` is written by hand and is a third copy of each signature — after
+ * the tool's JSON schema and the generated sandbox dts. Nothing made that copy
+ * fail when a parameter was added, so `waitFor`, `targetText`, `index` and
+ * `waitForLoad` reached the tools and not the published types: authors would see
+ * a smaller API than the one that runs.
+ *
+ * This test reads the real schemas and the shipped `.d.ts` and fails when they
+ * disagree.
+ *
+ * Run: node --import ./scripts/shared-alias-loader.mjs scripts/sandbox-types-smoke.mjs
+ */
+import { readFileSync } from "node:fs";
+import { readDomTool, clickTool, typeTool } from "../src/shared/agent/tools/browser/dom.ts";
+import { fetchUrlTool } from "../src/shared/agent/tools/browser/fetch-url.ts";
+import { navigateTool } from "../src/shared/agent/tools/browser/navigate.ts";
+import { listTabsTool, switchTabTool, reloadTabTool } from "../src/shared/agent/tools/browser/tabs.ts";
+import { useSkillTool } from "../src/shared/agent/tools/skills/use-skill.ts";
+import { BRIDGE_SPEC } from "../src/shared/agent/tools/sandbox/api.ts";
+
+let pass = 0;
+let fail = 0;
+const check = (label, ok, detail = "") => {
+	if (ok) pass++;
+	else {
+		fail++;
+		console.log(`FAIL ${label}${detail ? ` — ${detail}` : ""}`);
+	}
+};
+
+const DTS = readFileSync(new URL("../packages/culiq-sandbox/sandbox.d.ts", import.meta.url), "utf8");
+
+/** The parameter list of a method declaration inside the interface. */
+function declaredParams(method) {
+	const m = new RegExp(`^\\t${method}\\(([\\s\\S]*?)\\): Promise`, "m").exec(DTS);
+	return m ? m[1] : null;
+}
+
+/**
+ * Parameter names a tool's JSON schema exposes to authors. `read_dom` takes an
+ * internal `tabId` for fetch_url; only parameters the schema itself marks as
+ * internal are dropped.
+ */
+function publicParams(tool) {
+	return Object.entries(tool.parameters.properties ?? {})
+		.filter(([, spec]) => !/not exposed to agents/i.test(spec.description ?? ""))
+		.map(([key]) => key);
+}
+
+const toolBridges = [
+	["readDom", readDomTool],
+	["click", clickTool],
+	["type", typeTool],
+	["fetchUrl", fetchUrlTool],
+	["navigate", navigateTool],
+	["listTabs", listTabsTool],
+	["switchTab", switchTabTool],
+	["reloadTab", reloadTabTool],
+	["useSkill", useSkillTool],
+];
+
+for (const [method, tool] of toolBridges) {
+	const params = declaredParams(method);
+	check(`${method}: is declared`, params !== null, "no declaration found");
+
+	if (params === null) continue;
+
+	const missing = publicParams(tool).filter((key) => !new RegExp(`\\b${key}\\??:`).test(params));
+	check(`${method}: every public parameter is declared`, missing.length === 0, `missing ${missing.join(", ")}`);
+
+	// Strip the leading `options?: { … }` wrapper so only field names remain.
+	const fields = params.replace(/^\s*options\??:\s*\{/, "").replace(/\}\s*$/, "");
+	const extra = (fields.match(/(\w+)\??:/g) ?? [])
+		.map((s) => s.replace(/\??:$/, ""))
+		.filter((key) => !publicParams(tool).includes(key));
+	check(`${method}: declares no parameter the tool lacks`, extra.length === 0, `extra ${extra.join(", ")}`);
+}
+
+// Every top-level bridge an author can call must appear in the published types.
+{
+	const topLevel = Object.keys(BRIDGE_SPEC).filter((path) => !path.includes(".") && !BRIDGE_SPEC[path].internal);
+	const undeclared = topLevel.filter((name) => !new RegExp(`^\\t${name}[(:]`, "m").test(DTS));
+	check("every public bridge is declared", undeclared.length === 0, `missing ${undeclared.join(", ")}`);
+}
+
+// Namespaced bridges an author calls directly. `fs.*` is excluded: it backs the
+// high-level `file()` / `dir()` / `write()` helpers, which are what the .d.ts
+// documents, so listing the raw calls would document an internal detail.
+{
+	const namespaced = Object.keys(BRIDGE_SPEC).filter(
+		(path) =>
+			path.includes(".") &&
+			!path.startsWith("response.") &&
+			!path.startsWith("fs.") &&
+			!BRIDGE_SPEC[path].internal,
+	);
+	const missing = namespaced.filter((path) => {
+		const method = path.slice(path.indexOf(".") + 1);
+		return !new RegExp(`\\b${method}\\(`).test(DTS);
+	});
+	check("every author-facing namespaced bridge is declared", missing.length === 0, `missing ${missing.join(", ")}`);
+
+	for (const helper of ["file(", "dir(", "write(", "tree(", "dataUrl("]) {
+		check(`filesystem helper ${helper.trim()} is declared`, DTS.includes(`\t${helper}`));
+	}
+}
+
+// The authoring contract still exports what custom tools import.
+{
+	for (const name of ["ToolDefinition", "MultiToolDefinition", "CuliqSandbox", "ReadDomMode", "EvalWorld", "ExecutionMode"]) {
+		check(`${name} is exported`, new RegExp(`export (interface|type) ${name}\\b`).test(DTS));
+	}
+}
+
+// A types-only package must not ship code.
+{
+	const pkg = JSON.parse(readFileSync(new URL("../packages/culiq-sandbox/package.json", import.meta.url), "utf8"));
+	check("package exposes only types", JSON.stringify(pkg.exports) === JSON.stringify({ ".": { types: "./sandbox.d.ts" } }), JSON.stringify(pkg.exports));
+	check("package declares no runtime entry", pkg.main === undefined && pkg.module === undefined);
+}
+
+console.log(`${pass} passed, ${fail} failed`);
+if (fail > 0) process.exit(1);
