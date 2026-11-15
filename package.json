@@ -14,7 +14,7 @@
 		"build:chrome": "TARGET=chrome vite build",
 		"build:firefox": "TARGET=firefox vite build",
 		"mcp:server": "pnpx --yes @modelcontextprotocol/server-everything streamableHttp",
-		"test": "pnpm test:opfs && pnpm test:session-export && pnpm test:page-share && pnpm test:sandbox && pnpm test:console-shim && pnpm test:dom-selector && pnpm test:wait-for && pnpm test:sandbox-types && pnpm test:create-culiq && pnpm test:mcp",
+		"test": "pnpm test:opfs && pnpm test:session-export && pnpm test:page-share && pnpm test:sandbox && pnpm test:console-shim && pnpm test:dom-selector && pnpm test:wait-for && pnpm test:sandbox-types && pnpm test:create-culiq && pnpm test:release && pnpm test:mcp",
 		"test:mcp": "node scripts/mcp-smoke.mjs",
 		"test:opfs": "node scripts/opfs-smoke.mjs",
 		"test:page-share": "node scripts/page-share-smoke.mjs",
@@ -25,6 +25,7 @@
 		"test:wait-for": "node scripts/wait-for-smoke.mjs",
 		"test:sandbox-types": "node --import ./scripts/shared-alias-loader.mjs scripts/sandbox-types-smoke.mjs",
 		"test:create-culiq": "node scripts/create-culiq-smoke.mjs",
+		"test:release": "node scripts/release-invariants-smoke.mjs",
 		"check": "tsc --noEmit && tsc -p tsconfig.node.json --noEmit && tsc -p scripts/tsconfig.json --noEmit",
 		"lint": "oxlint --type-aware",
 		"lint:fix": "oxlint --type-aware --fix"

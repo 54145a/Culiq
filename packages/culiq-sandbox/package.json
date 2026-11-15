@@ -1,6 +1,6 @@
 {
 	"name": "@culiq/sandbox",
-	"version": "0.1.0",
+	"version": "1.3.1-beta.1",
 	"description": "Type definitions and authoring contract for Culiq custom tools.",
 	"license": "MIT",
 	"repository": {
