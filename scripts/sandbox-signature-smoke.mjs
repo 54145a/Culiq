@@ -10,6 +10,7 @@
  *
  * Run: node --import ./scripts/shared-alias-loader.mjs scripts/sandbox-signature-smoke.mjs
  */
+import { readFileSync } from "node:fs";
 import { signatureFromParameters } from "../src/shared/agent/tools/sandbox/signature.ts";
 import { readDomTool, clickTool, typeTool } from "../src/shared/agent/tools/browser/dom.ts";
 import { fetchUrlTool } from "../src/shared/agent/tools/browser/fetch-url.ts";
@@ -192,7 +193,13 @@ for (const [name, tool] of tools) {
 		check(`${tool.name}: description matches the catalog`, tool.description === entry?.description, `tool=${JSON.stringify(tool.description.slice(0, 60))} catalog=${JSON.stringify(entry?.description.slice(0, 60))}`);
 	}
 
-	check("toolLabel returns the user-facing text", toolLabel("screenshot") === TOOL_CATALOG.screenshot.uiLabel);
+	// Labels are message keys now: `toolLabel` resolves through the catalog, and
+	// every key must exist in the English messages file the type is derived from.
+	const en = JSON.parse(readFileSync(new URL("../_locales/en/messages.json", import.meta.url), "utf8"));
+	for (const [name, entry] of Object.entries(TOOL_CATALOG)) {
+		check(`${name}: ui label key exists in the catalog`, typeof en[entry.uiLabel]?.message === "string", entry.uiLabel);
+	}
+	check("toolLabel resolves a key to its text", toolLabel("screenshot") === en[TOOL_CATALOG.screenshot.uiLabel].message);
 }
 
 console.log(`${pass} passed, ${fail} failed`);

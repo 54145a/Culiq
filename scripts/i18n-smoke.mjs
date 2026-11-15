@@ -89,7 +89,50 @@ for (const [key, entry] of Object.entries(en)) {
 	}
 }
 
-// 5. The fallback contract: outside an extension `chrome` is undefined, and `t()`
+// 5. Every key must be reachable from source, so the catalog does not accumulate
+//    strings nothing renders. Plural forms are built at runtime from a `PluralBase`
+//    literal, so their base counts as the reference.
+{
+	const i18nSource = readFileSync(join(ROOT, "src/shared/i18n.ts"), "utf8");
+	const union = /export type PluralBase =([\s\S]*?);/.exec(i18nSource)?.[1] ?? "";
+	const pluralBases = [...union.matchAll(/"([^"]+)"/g)].map((m) => m[1]);
+	check("PluralBase lists its bases", pluralBases.length > 0);
+
+	const referenced = new Set();
+	for (const base of pluralBases) {
+		referenced.add(`${base}_one`);
+		referenced.add(`${base}_other`);
+	}
+	const walk = (dir) => {
+		for (const entry of readdirSync(dir, { withFileTypes: true })) {
+			const full = join(dir, entry.name);
+			if (entry.isDirectory()) walk(full);
+			else if (/\.(ts|tsx|html)$/.test(entry.name) || /^manifest\..*\.json$/.test(entry.name)) {
+				const text = readFileSync(full, "utf8");
+				for (const m of text.matchAll(/"([A-Za-z0-9_]+)"/g)) referenced.add(m[1]);
+				// Manifests reference keys through `__MSG_key__`, which the quoted-string
+				// pattern above captures as one opaque token.
+				for (const m of text.matchAll(/__MSG_([A-Za-z0-9_]+)__/g)) referenced.add(m[1]);
+			}
+		}
+	};
+	walk(join(ROOT, "src"));
+
+	const dead = enKeys.filter((k) => !referenced.has(k));
+	check("no catalog key is unreferenced", dead.length === 0, dead.slice(0, 8).join(", "));
+
+	// 6. Manifest placeholders are not type-checked: `__MSG_typo__` would render as
+	//    the literal string in the browser's UI.
+	const manifestText = ["base", "chrome", "firefox"]
+		.map((t) => readFileSync(join(ROOT, `src/manifest.${t}.json`), "utf8"))
+		.join("\n");
+	const msgRefs = [...manifestText.matchAll(/__MSG_([A-Za-z0-9_]+)__/g)].map((m) => m[1]);
+	check("manifest uses message placeholders", msgRefs.length > 0, String(msgRefs.length));
+	const unresolved = msgRefs.filter((k) => !enKeys.includes(k));
+	check("every __MSG_*__ resolves to a key", unresolved.length === 0, unresolved.join(", "));
+}
+
+// 7. The fallback contract: outside an extension `chrome` is undefined, and `t()`
 //    must still return usable English rather than an empty string.
 {
 	const { t, tPlural, formatRelativeTime } = await import("../src/shared/i18n.ts");

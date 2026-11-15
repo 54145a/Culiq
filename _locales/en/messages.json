@@ -515,6 +515,51 @@
 	"time_minutes_ago": {
 		"message": "$1 min ago"
 	},
+	"tool_label_click": {
+		"message": "Click an element on the page."
+	},
+	"tool_label_eval_js": {
+		"message": "Run JavaScript in the page."
+	},
+	"tool_label_fetch_url": {
+		"message": "Open a URL in a new tab and read it."
+	},
+	"tool_label_list_tabs": {
+		"message": "List open tabs."
+	},
+	"tool_label_navigate": {
+		"message": "Open a URL in the current tab or a new one."
+	},
+	"tool_label_noop": {
+		"message": "Echo input back (testing only)."
+	},
+	"tool_label_read_console": {
+		"message": "Read the page's console output."
+	},
+	"tool_label_read_dom": {
+		"message": "Read the page's text and structure."
+	},
+	"tool_label_reload_tab": {
+		"message": "Reload a tab."
+	},
+	"tool_label_sandbox_exec": {
+		"message": "Run JavaScript in a sandbox with batched browser calls."
+	},
+	"tool_label_screenshot": {
+		"message": "Capture the visible viewport as an image (needs a vision model)."
+	},
+	"tool_label_subtask": {
+		"message": "Hand a self-contained task to a sub-agent."
+	},
+	"tool_label_switch_tab": {
+		"message": "Switch to another tab."
+	},
+	"tool_label_type": {
+		"message": "Type into an input or textarea."
+	},
+	"tool_label_use_skill": {
+		"message": "Read a skill's instructions and files."
+	},
 	"usage_cached": {
 		"message": " ($1 cached)"
 	},

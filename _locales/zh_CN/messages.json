@@ -515,6 +515,51 @@
 	"time_minutes_ago": {
 		"message": "$1 分钟前"
 	},
+	"tool_label_click": {
+		"message": "点击页面上的元素。"
+	},
+	"tool_label_eval_js": {
+		"message": "在页面中运行 JavaScript。"
+	},
+	"tool_label_fetch_url": {
+		"message": "在新标签页中打开 URL 并读取内容。"
+	},
+	"tool_label_list_tabs": {
+		"message": "列出已打开的标签页。"
+	},
+	"tool_label_navigate": {
+		"message": "在当前标签页或新标签页中打开 URL。"
+	},
+	"tool_label_noop": {
+		"message": "原样返回输入（仅用于测试）。"
+	},
+	"tool_label_read_console": {
+		"message": "读取页面的控制台输出。"
+	},
+	"tool_label_read_dom": {
+		"message": "读取页面的文本和结构。"
+	},
+	"tool_label_reload_tab": {
+		"message": "重新加载标签页。"
+	},
+	"tool_label_sandbox_exec": {
+		"message": "在沙箱中运行 JavaScript，可批量执行浏览器调用。"
+	},
+	"tool_label_screenshot": {
+		"message": "把可见区域截图为图片（需要视觉模型）。"
+	},
+	"tool_label_subtask": {
+		"message": "把独立的任务交给子智能体。"
+	},
+	"tool_label_switch_tab": {
+		"message": "切换到另一个标签页。"
+	},
+	"tool_label_type": {
+		"message": "在输入框或文本域中键入内容。"
+	},
+	"tool_label_use_skill": {
+		"message": "读取技能的说明和文件。"
+	},
 	"usage_cached": {
 		"message": "（$1 命中缓存）"
 	},
