@@ -8,9 +8,10 @@
 		"node": ">=22.18"
 	},
 	"scripts": {
-		"dev": "pnpm --filter @culiq/console-shim build && TARGET=chrome vite",
-		"dev:firefox": "pnpm --filter @culiq/console-shim build && TARGET=firefox vite",
-		"build": "pnpm --filter @culiq/console-shim build && pnpm run build:chrome && pnpm run build:firefox && node scripts/check-streamdown-classes.mjs",
+		"dev": "pnpm run build:assets && TARGET=chrome vite",
+		"dev:firefox": "pnpm run build:assets && TARGET=firefox vite",
+		"build:assets": "pnpm --filter @culiq/console-shim build && pnpm --filter @culiq/sandbox-frame build && pnpm --filter @culiq/builtin-tools build",
+		"build": "pnpm run build:assets && pnpm run build:chrome && pnpm run build:firefox && node scripts/check-streamdown-classes.mjs",
 		"build:chrome": "TARGET=chrome vite build",
 		"build:firefox": "TARGET=firefox vite build",
 		"mcp:server": "pnpx --yes @modelcontextprotocol/server-everything streamableHttp",
@@ -19,7 +20,7 @@
 		"test:opfs": "node scripts/opfs-smoke.mjs",
 		"test:page-share": "node scripts/page-share-smoke.mjs",
 		"test:session-export": "node scripts/session-export-smoke.mjs",
-		"test:sandbox": "node scripts/sandbox-worker-smoke.mjs",
+		"test:sandbox": "pnpm --filter @culiq/sandbox-frame build && node scripts/sandbox-worker-smoke.mjs",
 		"test:console-shim": "pnpm --filter @culiq/console-shim build && node scripts/console-shim-smoke.mjs",
 		"test:dom-selector": "node scripts/dom-selector-smoke.mjs",
 		"test:wait-for": "node scripts/wait-for-smoke.mjs",
@@ -27,8 +28,8 @@
 		"test:create-culiq": "node scripts/create-culiq-smoke.mjs",
 		"test:release": "node scripts/release-invariants-smoke.mjs",
 		"test:i18n": "node scripts/i18n-smoke.mjs",
-		"check": "tsc --noEmit && tsc -p tsconfig.node.json --noEmit && tsc -p scripts/tsconfig.json --noEmit && tsc -p tsconfig.assets.json --noEmit",
-		"lint": "oxlint --type-aware --ignore-pattern public/console-shim.js",
+		"check": "tsc --noEmit && tsc -p tsconfig.node.json --noEmit && tsc -p scripts/tsconfig.json --noEmit && tsc -p packages/console-shim/tsconfig.json --noEmit && tsc -p packages/sandbox-frame/tsconfig.json --noEmit && tsc -p packages/builtin-tools/tsconfig.json --noEmit && tsc -p packages/create-culiq/tsconfig.json --noEmit",
+		"lint": "oxlint --type-aware --ignore-pattern \"public/**\"",
 		"lint:fix": "oxlint --type-aware --fix"
 	},
 	"devDependencies": {
