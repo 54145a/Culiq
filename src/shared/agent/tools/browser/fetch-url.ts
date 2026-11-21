@@ -50,7 +50,17 @@ export const fetchUrlTool: AgentTool = defineTool("fetch_url", {
 		additionalProperties: false,
 	},
 	executionMode: "sequential",
-	async execute(args, signal): Promise<AgentToolResult> {
+	async execute(args, signal, output): Promise<AgentToolResult> {
+		// Outputs go through the ToolOutput sink when the loop provides one;
+		// direct callers without a sink (sandbox.fetchUrl) still get the legacy
+		// content return.
+		const finish = (text: string, isError?: boolean): AgentToolResult => {
+			if (output) {
+				output.text(text);
+				return { ...(isError ? { isError: true } : {}) };
+			}
+			return { content: [{ type: "text", text }], ...(isError ? { isError: true } : {}) };
+		};
 		const url = String(args.url);
 		const newTab = args.newTab !== false;
 		// newTab: false navigates the user's own tab, so it must never be closed.
@@ -63,19 +73,16 @@ export const fetchUrlTool: AgentTool = defineTool("fetch_url", {
 		try {
 			parsed = new URL(url);
 		} catch {
-			return { content: [{ type: "text", text: `Invalid URL: ${url}` }], isError: true };
+			return finish(`Invalid URL: ${url}`, true);
 		}
 		if (!/^https?:$/i.test(parsed.protocol)) {
-			return { content: [{ type: "text", text: `Unsupported URL scheme: ${parsed.protocol} (only http and https are allowed)` }], isError: true };
+			return finish(`Unsupported URL scheme: ${parsed.protocol} (only http and https are allowed)`, true);
 		}
 
 		if (probeMime) {
 			const contentType = await probeContentType(parsed.href, signal);
 			if (contentType && !isTextualContentType(contentType)) {
-				return {
-					content: [{ type: "text", text: `fetch_url: unsupported content type. HEAD reports "${contentType}" — this is a binary file, not a page. Set probeMime: false to load it anyway (it likely won't render as text).` }],
-					isError: true,
-				};
+				return finish(`fetch_url: unsupported content type. HEAD reports "${contentType}" — this is a binary file, not a page. Set probeMime: false to load it anyway (it likely won't render as text).`, true);
 			}
 		}
 
@@ -84,7 +91,7 @@ export const fetchUrlTool: AgentTool = defineTool("fetch_url", {
 		try {
 			navResult = await navigateTool.execute({ url, newTab, waitForLoad: true }, signal);
 		} catch (err) {
-			return { content: [{ type: "text", text: `Navigation failed: ${err instanceof Error ? err.message : String(err)}` }], isError: true };
+			return finish(`Navigation failed: ${err instanceof Error ? err.message : String(err)}`, true);
 		}
 		if (signal?.aborted) throw new DOMException("aborted", "AbortError");
 
@@ -129,7 +136,6 @@ export const fetchUrlTool: AgentTool = defineTool("fetch_url", {
 			lines.push(line);
 		}
 		if (waited) lines.push(waited);
-		if (afterLoad === "open" && targetTabId !== undefined) lines.push(`tabId: ${targetTabId}`);
-		return { content: [{ type: "text", text: `${lines.join("\n")}\n\n${text}` }] };
+		return finish(`${lines.join("\n")}\n\n${text}`);
 	},
 });

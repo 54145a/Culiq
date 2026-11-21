@@ -1,4 +1,4 @@
-import type { AgentEvent, AgentTool } from "../../types";
+import type { AgentEvent, AgentTool, ToolOutput } from "../../types";
 import type { Capability } from "@shared/config";
 import { BRIDGE_SPEC, isPathEnabled } from "./api";
 import { defineTool } from "../catalog";
@@ -29,6 +29,8 @@ interface SandboxSession {
 	enabled: Set<Capability>;
 	subagent?: (task: string) => Promise<string>;
 	eventSink?: (event: AgentEvent) => void;
+	/** Set per tool call; routes `sandbox.output` into that call's output ledger. */
+	outputSink?: ToolOutput;
 }
 
 /**
@@ -107,6 +109,11 @@ export function closeSandbox(signal: AbortSignal): void {
 	session.transport.close();
 }
 
+/** Route `sandbox.output` calls made during this tool call to its output sink. */
+export function setSandboxOutputSink(signal: AbortSignal, output: ToolOutput | undefined): void {
+	getSession(signal).outputSink = output;
+}
+
 function getSession(signal: AbortSignal): SandboxSession {
 	let session = sessions.get(signal);
 	if (!session) {
@@ -155,8 +162,11 @@ async function handleBridge(session: SandboxSession, id: number, path: string, a
 	const toolCallId = `sb-${id}`;
 	const toolName = `sandbox.${path}`;
 	const sink = session.eventSink;
-	const ctx = { subagent: session.subagent };
-	if (sink) sink({ type: "bridge_execution_start", toolCallId, toolName, args });
+	// `output` is the transport for tool outputs, not an operation: emitting no
+	// bridge cards for it, or every emitted piece would show up twice.
+	const quiet = path === "output";
+	const ctx = { subagent: session.subagent, output: (text: string) => session.outputSink?.text(text) };
+	if (!quiet && sink) sink({ type: "bridge_execution_start", toolCallId, toolName, args });
 	try {
 		if (!isPathEnabled(path, session.enabled)) {
 			throw new Error(`capability for ${path} is disabled`);
@@ -165,7 +175,7 @@ async function handleBridge(session: SandboxSession, id: number, path: string, a
 		if (!entry) throw new Error(`sandbox bridge: unknown API ${path}`);
 		const value = await entry.invoke(args, ctx);
 		const serialized = serializeBridgeValue(value);
-		if (sink) {
+		if (!quiet && sink) {
 			const raw = typeof value === "string" ? value : serialized;
 			const preview = typeof raw === "string" ? raw : JSON.stringify(raw);
 			sink({
@@ -179,7 +189,7 @@ async function handleBridge(session: SandboxSession, id: number, path: string, a
 		session.transport.postMessage({ kind: "bridge-result", id, ok: true, value: serialized });
 	} catch (err) {
 		const errorText = err instanceof Error ? (err.stack ?? err.message) : String(err);
-		if (sink) {
+		if (!quiet && sink) {
 			sink({
 				type: "bridge_execution_end",
 				toolCallId,
@@ -238,23 +248,35 @@ export const sandboxExecTool: AgentTool = defineTool("sandbox_exec", {
 		required: ["code"],
 		additionalProperties: false,
 	},
-	async execute(args, signal) {
+	async execute(args, signal, output) {
 		const code = String(args.code);
 		const maxChars = typeof args.maxChars === "number" ? Math.max(100, args.maxChars) : DEFAULT_MAX_CHARS;
 
 		if (!signal) return { content: [{ type: "text", text: "sandbox_exec requires an AbortSignal." }], isError: true };
 
+		// Code can emit progress with sandbox.output(...); those pieces land in
+		// this call's ledger directly. The return value is delivered as the
+		// final piece so it is never dropped when the code also emitted.
+		setSandboxOutputSink(signal, output);
 		const outcome = await evaluate(signal, code);
 		if (!outcome.ok) {
-			return { content: [{ type: "text", text: `error:\n${outcome.error}` }], isError: true };
+			const errorText = `error:\n${outcome.error}`;
+			if (output) {
+				output.text(errorText);
+				return { isError: true };
+			}
+			return { content: [{ type: "text", text: errorText }], isError: true };
 		}
 
 		let value = outcome.value;
 		const truncated = value.length > maxChars;
 		if (truncated) value = `${value.slice(0, maxChars)}\n…[truncated ${value.length - maxChars} more chars]`;
 
-		return {
-			content: [{ type: "text", text: `sandbox${truncated ? " · truncated" : ""}\n${value}` }],
-		};
+		const text = `sandbox${truncated ? " · truncated" : ""}\n${value}`;
+		if (output) {
+			output.text(text);
+			return {};
+		}
+		return { content: [{ type: "text", text }] };
 	},
 });

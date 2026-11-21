@@ -1,5 +1,5 @@
 import type { AgentTool, AgentToolResult } from "../agent/types";
-import { evaluate, type SandboxOutcome } from "../agent/tools/sandbox";
+import { evaluate, setSandboxOutputSink, type SandboxOutcome } from "../agent/tools/sandbox";
 import type { CustomToolMeta } from "./types";
 import { prepareModuleSource } from "./parse";
 
@@ -26,9 +26,12 @@ export function buildCustomToolAgentTool(meta: CustomToolMeta, artifact: string)
 		parameters: meta.parameters,
 		custom: true,
 		executionMode: meta.executionMode,
-		async execute(args, signal) {
+		async execute(args, signal, output) {
 			if (!signal) return toResult("custom tool requires an AbortSignal.", true);
-			const code = `${moduleSource}\nreturn await ${execCall}(sandbox, ${JSON.stringify(args)});`;
+			// `sandbox.output(...)` inside the tool routes here, and the tool's
+			// third execute parameter is the same channel in ToolOutput shape.
+			setSandboxOutputSink(signal, output);
+			const code = `${moduleSource}\nreturn await ${execCall}(sandbox, ${JSON.stringify(args)}, { text: (t) => sandbox.output(t) });`;
 			let outcome: SandboxOutcome;
 			try {
 				outcome = await evaluate(signal, code);
@@ -36,6 +39,7 @@ export function buildCustomToolAgentTool(meta: CustomToolMeta, artifact: string)
 				return toResult(`error:\n${err instanceof Error ? err.message : String(err)}`, true);
 			}
 			if (!outcome.ok) return toResult(`error:\n${outcome.error}`, true);
+			// Legacy channel: the loop drops this when the tool emitted outputs.
 			return toResult(outcome.value);
 		},
 	};
