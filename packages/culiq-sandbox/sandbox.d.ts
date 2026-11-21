@@ -1,3 +1,4 @@
+/// <reference lib="dom" />
 /**
  * Authoring types for Culiq custom tools.
  *
@@ -22,6 +23,14 @@
  *
  * Sandbox bridge methods return strings (via toolText), not ToolResult objects.
  * Only `sandbox.fetch` returns a SandboxResponse.
+ *
+ * Types, like the runtime, are browser-grade: the sandbox runs in a browser
+ * context, so every standard global (EventTarget, CustomEvent, console,
+ * TextEncoder/TextDecoder, structuredClone, atob/btoa, queueMicrotask, timers,
+ * AbortController/AbortSignal — the whole WinterTC minimum-common set and the
+ * rest of DOM) exists at runtime. The lib reference above pulls the DOM
+ * declarations into your compilation so those names type-check here too,
+ * regardless of your project's `lib` settings.
  */
 
 // ── Shared enums ────────────────────────────────────────────────────────────
