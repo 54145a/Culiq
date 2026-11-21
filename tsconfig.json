@@ -32,5 +32,5 @@
 			]
 		}
 	},
-	"include": ["src/**/*.tsx", "src/**/*.ts", "src/**/*.html", "packages/culiq-sandbox/sandbox.d.ts", "packages/console-shim/src/**/*.ts"]
+	"include": ["src/**/*.tsx", "src/**/*.ts", "src/**/*.html", "packages/culiq-sandbox/sandbox.d.ts"]
 }
