@@ -1,0 +1,21 @@
+diff --git a/dist/index.d.mts b/dist/index.d.mts
+index 233306daed9fa50a0d9f1bd3f07ace1f659ae765..530e97330451ea62ebbfe42302b463f442946fe8 100644
+--- a/dist/index.d.mts
++++ b/dist/index.d.mts
+@@ -153,14 +153,14 @@ interface ManifestV3 {
+     keyword: string;
+   } | undefined;
+   optional_host_permissions?: string[] | undefined;
+-  optional_permissions?: chrome.runtime.ManifestPermissions[] | string[] | undefined;
++  optional_permissions?: chrome.runtime.ManifestPermission[] | string[] | undefined;
+   options_page?: string | undefined;
+   options_ui?: {
+     page?: string | undefined;
+     chrome_style?: boolean | undefined;
+     open_in_tab?: boolean | undefined;
+   } | undefined;
+-  permissions?: chrome.runtime.ManifestPermissions[] | string[] | undefined;
++  permissions?: chrome.runtime.ManifestPermission[] | string[] | undefined;
+   platforms?: {
+     nacl_arch?: string | undefined;
+     sub_package_path: string;

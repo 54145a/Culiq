@@ -11,7 +11,9 @@ export type SandboxOutcome = { ok: true; value: string } | { ok: false; error: s
 
 interface PendingCall {
 	resolve: (outcome: SandboxOutcome) => void;
-	timer: number;
+	// ReturnType<typeof setTimeout>, not number: the SW runs in a browser (a
+	// number), but with @types/node loaded the ambient setTimeout is Node's.
+	timer: ReturnType<typeof setTimeout>;
 }
 
 /** Per-turn context for the sandbox, set by the service worker when a turn starts. */
