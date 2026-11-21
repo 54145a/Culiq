@@ -57,7 +57,7 @@ export const fetchUrlTool: AgentTool = defineTool("fetch_url", {
 		const finish = (text: string, isError?: boolean): AgentToolResult => {
 			if (output) {
 				output.text(text);
-				return { ...(isError ? { isError: true } : {}) };
+				return isError ? { isError: true } : {};
 			}
 			return { content: [{ type: "text", text }], ...(isError ? { isError: true } : {}) };
 		};
