@@ -103,9 +103,9 @@ export const TOOL_CATALOG = {
 			"Exposes `sandbox.file(path).text()/.remove()`, `sandbox.dir(path).children()/.remove()/.create()`, `sandbox.write(path, content)`, `sandbox.tree(path)`, and `sandbox.fetch(input, init)` (CORS-free). " +
 			"Top-level helpers take one options object, e.g. `sandbox.click({ selector: \"#submit\" })`, `sandbox.type({ selector, text })`, `sandbox.navigate({ url })`, `sandbox.fetchUrl({ url, mode })`, `sandbox.readDom({ mode })`, `sandbox.evalInTab({ tabId, world, code })`; the positional chrome bridge is `sandbox.chrome.tabs.*` / `sandbox.chrome.windows.*`. Call `sandbox.docs(name)` for the full declarations. " +
 			"No DOM and no direct chrome.* inside the worker; all calls are proxied through the background. " +
-			"Do NOT call multiple sandbox tools concurrently (e.g. via Promise.all) — sandbox tools operate on the same tab and must be called sequentially. For batch operations (several pages or queries), write the loop inside the sandbox_exec code so everything returns together in one round trip. " +
-			"Emit extra output entries with `sandbox.output(text)`. " +
-			"State persists within the turn. Top-level await supported; `return X` to send a value back.",
+			"Do NOT call multiple sandbox tools concurrently (e.g. via Promise.all) — sandbox tools operate on the same tab and must be called sequentially. For batch operations (several pages or queries), write the loop inside the sandbox_exec code so everything comes back together in one round trip. " +
+			"Deliver results with `sandbox.output(text)` — each call becomes its own entry in the conversation, and the code's `return` value is not read. " +
+			"State persists within the turn. Top-level await supported.",
 		uiLabel: "tool_label_sandbox_exec",
 	},
 	subtask: {

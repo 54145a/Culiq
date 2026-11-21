@@ -4,7 +4,6 @@ import { BRIDGE_SPEC, isPathEnabled } from "./api";
 import { defineTool } from "../catalog";
 
 const TIMEOUT_MS = 60_000;
-const DEFAULT_MAX_CHARS = 8_000;
 const BRIDGE_HINT_MAX_CHARS = 2_000;
 
 export type SandboxOutcome = { ok: true; value: string } | { ok: false; error: string };
@@ -251,25 +250,24 @@ export const sandboxExecTool: AgentTool = defineTool("sandbox_exec", {
 			code: {
 				type: "string",
 				description:
-					"JavaScript body run in the sandbox. Use `return X` to send back a value. Example: `return await sandbox.dir('skills').children()`.",
+					"JavaScript body run in the sandbox. Deliver results with `sandbox.output(text)` — the code's `return` value is not read. Example: `sandbox.output(await sandbox.dir('skills').children())`.",
 			},
-			maxChars: { type: "number", description: "Truncate the serialized result to this many chars. Default 8000." },
 		},
 		required: ["code"],
 		additionalProperties: false,
 	},
 	async execute(args, signal, output) {
 		const code = String(args.code);
-		const maxChars = typeof args.maxChars === "number" ? Math.max(100, args.maxChars) : DEFAULT_MAX_CHARS;
 
 		if (!signal) return { content: [{ type: "text", text: "sandbox_exec requires an AbortSignal." }], isError: true };
 
-		// The code can emit extra output entries by dispatching on its sandbox
-		// object (sandbox.dispatchEvent(new CustomEvent("output", { detail })));
-		// those pieces land in this call's ledger directly. The return value is
-		// delivered as the final piece so it is never dropped when the code also
-		// emitted.
+		// The code's `return` value is not read: everything it wants to deliver
+		// must go through sandbox.output(text), and those pieces land in this
+		// call's ledger directly. When nothing was emitted, say so explicitly —
+		// "ran silently" is otherwise indistinguishable from a broken result.
+		let pieces = 0;
 		const removeListener = addSandboxListener(signal, "output", (detail) => {
+			pieces += 1;
 			output?.text(typeof detail === "string" ? detail : JSON.stringify(detail));
 		});
 		let outcome: SandboxOutcome;
@@ -287,15 +285,12 @@ export const sandboxExecTool: AgentTool = defineTool("sandbox_exec", {
 			return { content: [{ type: "text", text: errorText }], isError: true };
 		}
 
-		let value = outcome.value;
-		const truncated = value.length > maxChars;
-		if (truncated) value = `${value.slice(0, maxChars)}\n…[truncated ${value.length - maxChars} more chars]`;
-
-		const text = `sandbox${truncated ? " · truncated" : ""}\n${value}`;
+		if (pieces > 0) return {};
+		const noOutput = "sandbox: no output (emit results with sandbox.output)";
 		if (output) {
-			output.text(text);
+			output.text(noOutput);
 			return {};
 		}
-		return { content: [{ type: "text", text }] };
+		return { content: [{ type: "text", text: noOutput }] };
 	},
 });
