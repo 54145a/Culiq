@@ -58,7 +58,20 @@ export interface SandboxRequest {
 
 // ── Sandbox interface ───────────────────────────────────────────────────────
 
-export interface CuliqSandbox {
+/**
+ * The sandbox object is a real `EventTarget`, and the sandbox environment
+ * provides every WinterTC minimum-common interface natively (EventTarget,
+ * CustomEvent, TextEncoder/TextDecoder, console, atob/btoa, structuredClone,
+ * queueMicrotask, timers, AbortController/AbortSignal).
+ *
+ * Events dispatched on the sandbox are relayed to the host: the primary use
+ * is emitting extra tool-output entries, which reach the conversation as
+ * their own card each:
+ *
+ *   sandbox.dispatchEvent(new CustomEvent("output", { detail: "done 1/3" }));
+ */
+export interface CuliqSandbox extends EventTarget {
+	// ── Filesystem (opfs-tools style) ─────────────────────────────────────────
 	// ── Filesystem (opfs-tools style) ─────────────────────────────────────────
 
 	/** Access a file. Returns { text(), remove() }. */
@@ -211,33 +224,20 @@ export interface CuliqSandbox {
 
 	/** Get sandbox API docs. */
 	docs(options?: { name?: string }): Promise<string>;
-
-	/**
-	 * Emit a piece of tool output. Each emitted piece reaches the conversation
-	 * as its own entry (visible to the user and the model), so a long-running
-	 * tool can report progress or deliver results incrementally instead of one
-	 * big return value.
-	 */
-	output(text: string): void;
 }
 
 /**
  * The definition a custom tool exports. `execute` receives the sandbox as its
- * first argument and the agent-supplied input as its second. Content is
- * surfaced through the third argument's `output.text(...)` (equivalent to
- * `sandbox.output(...)`); the return string is a fallback for runtimes
- * without the output channel.
+ * first argument and the agent-supplied input as its second. It must return a
+ * string; to emit extra output entries along the way, dispatch on the sandbox
+ * (see CuliqSandbox).
  */
-export interface ToolOutput {
-	text(text: string): void;
-}
-
 export interface ToolDefinition {
 	name: string;
 	description: string;
 	parameters: Record<string, unknown>;
 	executionMode?: ExecutionMode;
-	execute(sandbox: CuliqSandbox, input: Record<string, unknown>, output?: ToolOutput): string | Promise<string>;
+	execute(sandbox: CuliqSandbox, input: Record<string, unknown>): string | Promise<string>;
 }
 
 /**
@@ -251,6 +251,6 @@ export interface MultiToolDefinition {
 		description: string;
 		parameters: Record<string, unknown>;
 		executionMode?: ExecutionMode;
-		execute(sandbox: CuliqSandbox, input: Record<string, unknown>, output?: ToolOutput): string | Promise<string>;
+		execute(sandbox: CuliqSandbox, input: Record<string, unknown>): string | Promise<string>;
 	}>;
 }

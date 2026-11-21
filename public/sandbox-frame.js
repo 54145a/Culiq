@@ -10,7 +10,7 @@
  *
  * Protocol:
  *   parent -> frame:  { __culiq: "sandbox", sessionId, data }   init / eval / bridge-result / close
- *   frame -> parent:  { __culiq: "sandbox", sessionId, data }   eval-result / bridge (request)
+ *   frame -> parent:  { __culiq: "sandbox", sessionId, data }   eval-result / bridge (request) / event (relayed sandbox.dispatchEvent)
  */
 
 function serialize(v) {
@@ -65,7 +65,12 @@ function session(id) {
 }
 
 function createSandbox(sess) {
-  return {
+  // A real EventTarget (a WinterTC minimum-common interface — this browser
+  // context has them all natively). Tool code dispatches ordinary events on
+  // it, e.g. sandbox.dispatchEvent(new CustomEvent("output", { detail: "…" })),
+  // and every CustomEvent is relayed to the service worker, where the
+  // running tool call's listeners receive it.
+  const sandbox = Object.assign(new EventTarget(), {
     // ── Filesystem (bridge to opfs.ts via SW) ──────────────────────────────
     file(path) {
       return {
@@ -96,7 +101,17 @@ function createSandbox(sess) {
         return value;
       });
     },
+  });
+  const nativeDispatch = EventTarget.prototype.dispatchEvent.bind(sandbox);
+  sandbox.dispatchEvent = (event) => {
+    if (event instanceof CustomEvent) {
+      // Raw detail: postMessage structured-clones it, so strings and plain
+      // objects reach the SW unchanged. (serialize() would quote strings.)
+      send(sess, { kind: "event", name: event.type, detail: event.detail });
+    }
+    return nativeDispatch(event);
   };
+  return sandbox;
 }
 
 function bridgeCall(sess, path, args) {

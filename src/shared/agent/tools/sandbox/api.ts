@@ -18,8 +18,6 @@ import { signatureFromParameters } from "./signature";
 /** Per-call context handed to each bridge `invoke` by the sandbox session. */
 export interface SandboxCtx {
 	subagent?: (task: string) => Promise<string>;
-	/** Routes `sandbox.output` calls to the running tool call's output sink. */
-	output?: (text: string) => void;
 }
 
 export interface BridgeSpecEntry {
@@ -193,11 +191,6 @@ export const BRIDGE_SPEC: Record<string, BridgeSpecEntry> = {
 		async (args) => {
 			const name = optionalOpts(args, "docs").name;
 			return name ? sandboxDocs(String(name)) : generateSandboxDts();
-		}),
-	output: bridge("Emit a piece of tool output. Each emitted piece reaches the conversation as its own entry (visible to the user and the model), so a long-running tool can report progress or deliver results incrementally instead of one big return value.",
-		async ([text], ctx) => {
-			ctx.output?.(String(text ?? ""));
-			return null;
 		}),
 	// ── Filesystem (bridge to opfs.ts) ──────────────────────────────────────
 	...ns("fs", {
@@ -382,7 +375,6 @@ const MANUAL_SIGNATURES: Record<string, string> = {
 	evalInAllFrames: 'evalInAllFrames(options: { tabId: number; world?: "isolated" | "main"; code: string }): Promise<string>',
 	subtask: "subtask(options: { task: string }): Promise<string>",
 	docs: "docs(options?: { name?: string }): Promise<string>",
-	output: "output(text: string): void",
 };
 
 /** Signature for a top-level bridge: derived from its tool when it has one. */

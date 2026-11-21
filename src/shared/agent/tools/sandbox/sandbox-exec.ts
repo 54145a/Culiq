@@ -1,4 +1,4 @@
-import type { AgentEvent, AgentTool, ToolOutput } from "../../types";
+import type { AgentEvent, AgentTool } from "../../types";
 import type { Capability } from "@shared/config";
 import { BRIDGE_SPEC, isPathEnabled } from "./api";
 import { defineTool } from "../catalog";
@@ -21,7 +21,10 @@ interface SandboxContext {
 	eventSink?: (event: AgentEvent) => void;
 }
 
-interface SandboxSession {
+/** A sandbox session is an EventTarget: events the sandbox code dispatches on
+ *  its sandbox object are relayed here (see sandbox-frame.js), and listeners
+ *  scope them to the running tool call. */
+interface SandboxSession extends EventTarget {
 	transport: SandboxTransport;
 	nextId: number;
 	pending: Map<number, PendingCall>;
@@ -29,8 +32,6 @@ interface SandboxSession {
 	enabled: Set<Capability>;
 	subagent?: (task: string) => Promise<string>;
 	eventSink?: (event: AgentEvent) => void;
-	/** Set per tool call; routes `sandbox.output` into that call's output ledger. */
-	outputSink?: ToolOutput;
 }
 
 /**
@@ -109,9 +110,12 @@ export function closeSandbox(signal: AbortSignal): void {
 	session.transport.close();
 }
 
-/** Route `sandbox.output` calls made during this tool call to its output sink. */
-export function setSandboxOutputSink(signal: AbortSignal, output: ToolOutput | undefined): void {
-	getSession(signal).outputSink = output;
+/** Listen for CustomEvents the sandbox code dispatches on its sandbox object. */
+export function addSandboxListener(signal: AbortSignal, type: string, handler: (detail: unknown) => void): () => void {
+	const session = getSession(signal);
+	const listener = (e: Event) => handler((e as CustomEvent).detail);
+	session.addEventListener(type, listener);
+	return () => session.removeEventListener(type, listener);
 }
 
 function getSession(signal: AbortSignal): SandboxSession {
@@ -119,7 +123,7 @@ function getSession(signal: AbortSignal): SandboxSession {
 	if (!session) {
 		const ctx = pendingContext.get(signal);
 		const enabled = ctx?.enabled ?? new Set<Capability>();
-		const created: SandboxSession = {
+		const created: SandboxSession = Object.assign(new EventTarget(), {
 			transport: createSandboxTransport(enabled),
 			nextId: 1,
 			pending: new Map(),
@@ -127,7 +131,7 @@ function getSession(signal: AbortSignal): SandboxSession {
 			enabled,
 			subagent: ctx?.subagent,
 			eventSink: ctx?.eventSink,
-		};
+		});
 		sessions.set(signal, created);
 		signal.addEventListener("abort", () => closeSandbox(signal), { once: true });
 		created.transport.onMessage((data) => onWorkerMessage(created, data));
@@ -140,9 +144,16 @@ function onWorkerMessage(session: SandboxSession, data: unknown): void {
 	const msg = data as
 		| { kind: "eval-result"; id: number; ok: boolean; value?: string; error?: string }
 		| { kind: "bridge"; id: number; path: string; args?: unknown[] }
+		| { kind: "event"; name: string; detail?: unknown }
 		| undefined;
 
 	if (!msg) return;
+
+	if (msg.kind === "event") {
+		// A CustomEvent the sandbox code dispatched on its sandbox object.
+		session.dispatchEvent(new CustomEvent(msg.name, { detail: msg.detail }));
+		return;
+	}
 
 	if (msg.kind === "eval-result") {
 		const pending = session.pending.get(msg.id);
@@ -162,11 +173,8 @@ async function handleBridge(session: SandboxSession, id: number, path: string, a
 	const toolCallId = `sb-${id}`;
 	const toolName = `sandbox.${path}`;
 	const sink = session.eventSink;
-	// `output` is the transport for tool outputs, not an operation: emitting no
-	// bridge cards for it, or every emitted piece would show up twice.
-	const quiet = path === "output";
-	const ctx = { subagent: session.subagent, output: (text: string) => session.outputSink?.text(text) };
-	if (!quiet && sink) sink({ type: "bridge_execution_start", toolCallId, toolName, args });
+	const ctx = { subagent: session.subagent };
+	if (sink) sink({ type: "bridge_execution_start", toolCallId, toolName, args });
 	try {
 		if (!isPathEnabled(path, session.enabled)) {
 			throw new Error(`capability for ${path} is disabled`);
@@ -175,7 +183,7 @@ async function handleBridge(session: SandboxSession, id: number, path: string, a
 		if (!entry) throw new Error(`sandbox bridge: unknown API ${path}`);
 		const value = await entry.invoke(args, ctx);
 		const serialized = serializeBridgeValue(value);
-		if (!quiet && sink) {
+		if (sink) {
 			const raw = typeof value === "string" ? value : serialized;
 			const preview = typeof raw === "string" ? raw : JSON.stringify(raw);
 			sink({
@@ -189,7 +197,7 @@ async function handleBridge(session: SandboxSession, id: number, path: string, a
 		session.transport.postMessage({ kind: "bridge-result", id, ok: true, value: serialized });
 	} catch (err) {
 		const errorText = err instanceof Error ? (err.stack ?? err.message) : String(err);
-		if (!quiet && sink) {
+		if (sink) {
 			sink({
 				type: "bridge_execution_end",
 				toolCallId,
@@ -254,11 +262,20 @@ export const sandboxExecTool: AgentTool = defineTool("sandbox_exec", {
 
 		if (!signal) return { content: [{ type: "text", text: "sandbox_exec requires an AbortSignal." }], isError: true };
 
-		// Code can emit progress with sandbox.output(...); those pieces land in
-		// this call's ledger directly. The return value is delivered as the
-		// final piece so it is never dropped when the code also emitted.
-		setSandboxOutputSink(signal, output);
-		const outcome = await evaluate(signal, code);
+		// The code can emit extra output entries by dispatching on its sandbox
+		// object (sandbox.dispatchEvent(new CustomEvent("output", { detail })));
+		// those pieces land in this call's ledger directly. The return value is
+		// delivered as the final piece so it is never dropped when the code also
+		// emitted.
+		const removeListener = addSandboxListener(signal, "output", (detail) => {
+			output?.text(typeof detail === "string" ? detail : JSON.stringify(detail));
+		});
+		let outcome: SandboxOutcome;
+		try {
+			outcome = await evaluate(signal, code);
+		} finally {
+			removeListener();
+		}
 		if (!outcome.ok) {
 			const errorText = `error:\n${outcome.error}`;
 			if (output) {

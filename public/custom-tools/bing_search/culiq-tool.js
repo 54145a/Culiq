@@ -14,14 +14,14 @@ export default {
 		additionalProperties: false,
 	},
 	executionMode: "sequential",
-	execute: async (sandbox, input, output) => {
+	execute: async (sandbox, input) => {
 		const query = String(input.query ?? "");
 		const maxChars = typeof input.maxChars === "number" ? input.maxChars : undefined;
 		const url = "https://www.bing.com/search?q=" + encodeURIComponent(query);
 		const limit = maxChars && maxChars > 0 ? maxChars : 200000;
 		const result = await sandbox.fetchUrl({ url, mode: "readable_html", maxChars: limit, selector: "#b_results" });
 		const text = `search: ${query}\nengine: bing\n\n${result}`;
-		if (output?.text) output.text(text);
+		sandbox.dispatchEvent(new CustomEvent("output", { detail: text }));
 		return text;
 	},
 };

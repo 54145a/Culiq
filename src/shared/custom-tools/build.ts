@@ -1,5 +1,5 @@
 import type { AgentTool, AgentToolResult } from "../agent/types";
-import { evaluate, setSandboxOutputSink, type SandboxOutcome } from "../agent/tools/sandbox";
+import { addSandboxListener, evaluate, type SandboxOutcome } from "../agent/tools/sandbox";
 import type { CustomToolMeta } from "./types";
 import { prepareModuleSource } from "./parse";
 
@@ -28,15 +28,19 @@ export function buildCustomToolAgentTool(meta: CustomToolMeta, artifact: string)
 		executionMode: meta.executionMode,
 		async execute(args, signal, output) {
 			if (!signal) return toResult("custom tool requires an AbortSignal.", true);
-			// `sandbox.output(...)` inside the tool routes here, and the tool's
-			// third execute parameter is the same channel in ToolOutput shape.
-			setSandboxOutputSink(signal, output);
-			const code = `${moduleSource}\nreturn await ${execCall}(sandbox, ${JSON.stringify(args)}, { text: (t) => sandbox.output(t) });`;
+			// The tool emits extra output entries by dispatching on its sandbox
+			// object (sandbox.dispatchEvent(new CustomEvent("output", { detail }))).
+			const removeListener = addSandboxListener(signal, "output", (detail) => {
+				output?.text(typeof detail === "string" ? detail : JSON.stringify(detail));
+			});
 			let outcome: SandboxOutcome;
 			try {
+				const code = `${moduleSource}\nreturn await ${execCall}(sandbox, ${JSON.stringify(args)});`;
 				outcome = await evaluate(signal, code);
 			} catch (err) {
 				return toResult(`error:\n${err instanceof Error ? err.message : String(err)}`, true);
+			} finally {
+				removeListener();
 			}
 			if (!outcome.ok) return toResult(`error:\n${outcome.error}`, true);
 			// Legacy channel: the loop drops this when the tool emitted outputs.
