@@ -120,20 +120,20 @@ export interface CuliqSandbox extends EventTarget {
 	 */
 	fetch(input: string | SandboxRequest, init?: unknown): Promise<Response>;
 
-	/** Bridge to chrome.tabs.* — returns raw chrome API results. */
+	/** Bridge to chrome.tabs.* / chrome.windows.* — positional mirrors of the real chrome APIs, returning raw results. */
 	chrome: {
 		tabs: {
-			query(args: unknown[]): Promise<unknown[]>;
-			get(args: unknown[]): Promise<unknown>;
-			update(args: unknown[]): Promise<unknown>;
-			create(args: unknown[]): Promise<unknown>;
-			duplicate(args: unknown[]): Promise<unknown>;
-			reload(args: unknown[]): Promise<unknown>;
-			waitForLoad(args: unknown[]): Promise<string>;
+			query(options: Record<string, unknown>): Promise<Array<{ id?: number; url?: string; active?: boolean; title?: string }>>;
+			get(tabId: number): Promise<unknown>;
+			update(tabId: number, props: Record<string, unknown>): Promise<unknown>;
+			create(props: Record<string, unknown>): Promise<unknown>;
+			duplicate(tabId: number): Promise<unknown>;
+			reload(tabId?: number, props?: Record<string, unknown>): Promise<unknown>;
+			waitForLoad(tabId: number, timeoutMs?: number): Promise<string>;
 		};
 		windows: {
-			get(args: unknown[]): Promise<unknown>;
-			update(args: unknown[]): Promise<unknown>;
+			get(windowId: number, options?: Record<string, unknown>): Promise<unknown>;
+			update(windowId: number, props: Record<string, unknown>): Promise<unknown>;
 		};
 	};
 

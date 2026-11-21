@@ -103,7 +103,10 @@ function createSandbox(sess) {
     },
   });
   const nativeDispatch = EventTarget.prototype.dispatchEvent.bind(sandbox);
-  sandbox.dispatchEvent = (event) => {
+  // The relay override and the output wrapper extend the object beyond its
+  // literal shape; assign through an untyped alias.
+  var mutable = /** @type {any} */ (sandbox);
+  mutable.dispatchEvent = (event) => {
     if (event instanceof CustomEvent) {
       // Raw detail: postMessage structured-clones it, so strings and plain
       // objects reach the SW unchanged. (serialize() would quote strings.)
@@ -113,7 +116,7 @@ function createSandbox(sess) {
   };
   // Convenience wrapper over the dispatch idiom above — one call per output
   // piece, identical to sandbox.dispatchEvent(new CustomEvent("output", ...)).
-  sandbox.output = (text) => sandbox.dispatchEvent(new CustomEvent("output", { detail: text }));
+  mutable.output = (text) => mutable.dispatchEvent(new CustomEvent("output", { detail: text }));
   return sandbox;
 }
 

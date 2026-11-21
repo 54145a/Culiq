@@ -16,8 +16,10 @@
 // Keep this file self-contained plain JS — it must never import anything.
 (function () {
 	"use strict";
-	if (window.__culiqConsoleShim) return;
-	window.__culiqConsoleShim = true;
+	// The injection flag lives outside the typed Window surface; plain-JS file.
+	var win = /** @type {any} */ (window);
+	if (win.__culiqConsoleShim) return;
+	win.__culiqConsoleShim = true;
 
 	var MAGIC = "culiq.console.v1";
 	var TEXT_LIMIT = 2000;
