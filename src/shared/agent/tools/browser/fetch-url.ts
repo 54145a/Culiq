@@ -39,7 +39,7 @@ export const fetchUrlTool: AgentTool = defineTool("fetch_url", {
 			url: { type: "string", description: "Absolute http(s) URL to fetch." },
 			mode: { type: "string", enum: ["markdown", "html", "readable_html", "outline"], description: "Output mode: `markdown` (clean Markdown via Defuddle, default), `html` (raw markup), `readable_html` (clean HTML via Defuddle), or `outline` (headings, links, forms with CSS selectors)." },
 			newTab: { type: "boolean", description: "Open in a new tab (default true). Set false to navigate the current tab." },
-			afterLoad: { type: "string", enum: ["close", "open"], description: "Close the tab after reading ('close', one-shot) or leave it open ('open') so follow-up tools can use it. Only applies when newTab is true." },
+			afterLoad: { type: "string", enum: ["close", "open"], description: "Leave the tab open after reading so follow-up tools (read_dom, click, eval_js) can use it. Default: the tab is closed once the content is extracted. Only applies when newTab is true." },
 			maxChars: { type: "number", description: "Truncate the result to this many chars. Default 200000." },
 			selector: { type: "string", description: "CSS selector: extract only that element's subtree instead of the whole page, e.g. '#main' or 'article'." },
 			waitFor: { type: "string", description: "CSS selector to wait for before extracting, for client-rendered pages whose data arrives after load. Returns as soon as it matches, or after `waitTimeoutMs` (default 10s); extraction still runs on timeout and the result says it never appeared." },
@@ -53,7 +53,8 @@ export const fetchUrlTool: AgentTool = defineTool("fetch_url", {
 	async execute(args, signal): Promise<AgentToolResult> {
 		const url = String(args.url);
 		const newTab = args.newTab !== false;
-		const afterLoad = newTab ? (args.afterLoad === "close" ? "close" : "open") : "open";
+		// newTab: false navigates the user's own tab, so it must never be closed.
+		const afterLoad = newTab ? (args.afterLoad === "open" ? "open" : "close") : "open";
 		const mode = (args.mode as "markdown" | "html" | "readable_html" | "outline") ?? "markdown";
 		const maxChars = typeof args.maxChars === "number" ? Math.max(100, Math.floor(args.maxChars)) : 200_000;
 		const probeMime = args.probeMime !== false;
