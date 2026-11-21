@@ -68,9 +68,9 @@ export function isPathEnabled(path: string, enabled: Set<Capability>): boolean {
 }
 
 /** Extract text from a native tool result, throwing if the tool reported an error. */
-function toolText(result: { content: Array<{ type: string; text?: string }>; isError?: boolean }): string {
-	if (result.isError) throw new Error(result.content.map((c) => c.text ?? "").join("\n") || "tool error");
-	return result.content.filter((c) => c.type === "text").map((c) => c.text ?? "").join("\n");
+function toolText(result: { content?: Array<{ type: string; text?: string }>; isError?: boolean }): string {
+	if (result.isError) throw new Error((result.content ?? []).map((c) => c.text ?? "").join("\n") || "tool error");
+	return (result.content ?? []).filter((c) => c.type === "text").map((c) => c.text ?? "").join("\n");
 }
 
 export const BRIDGE_SPEC: Record<string, BridgeSpecEntry> = {

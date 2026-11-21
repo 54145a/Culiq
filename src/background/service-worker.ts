@@ -13,7 +13,7 @@ import { type ImageContent, type TextContent } from "@shared/ai/types";
 import { type ChatContextMode } from "@shared/transport/protocol";
 import { type BgToPanel, PANEL_PORT, type PanelToBg } from "@shared/transport/protocol";
 import { getTools } from "./tool-registry";
-import { setSubtaskTurnModel } from "./subtask";
+import { setSubtaskTurnModel, setSubtaskTurnSink } from "./subtask";
 import { flushConsoleBuffer, recordConsoleMessage } from "./console-buffer";
 import { registerConsoleShim } from "./console-inject";
 import type { ConsoleRuntimeMessage } from "@shared/transport/console-rpc";
@@ -165,6 +165,7 @@ async function handleChat(msg: Extract<PanelToBg, { type: "chat_send" }>, send: 
 		const controller = new AbortController();
 		activeTurns.set(turnId, { controller, port });
 		setSubtaskTurnModel(controller.signal, model.id);
+		setSubtaskTurnSink(controller.signal, (event) => send({ type: "agent_event", turnId, event }));
 		setTargetTab(undefined);
 
 		// Per-model capability overrides. All capabilities are enabled by default

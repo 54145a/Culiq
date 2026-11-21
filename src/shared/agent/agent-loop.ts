@@ -2,8 +2,8 @@ import { estimateTokenCount, sliceByTokens } from "tokenx";
 import { streamSimple } from "../ai";
 import { pruneOldImages } from "../ai/history";
 import { estimateImageTokens } from "../ai/image-tokens";
-import type { AssistantMessage, Message, ModelUsage, ToolCallContent, ToolResultMessage, UserMessage } from "../ai/types";
-import type { AgentContext, AgentEventSink, AgentLoopConfig, AgentTool, AgentToolResult } from "./types";
+import type { AssistantMessage, ImageContent, Message, ModelUsage, ToolCallContent, ToolResultContent, ToolResultMessage, UserMessage } from "../ai/types";
+import type { AgentContext, AgentEventSink, AgentLoopConfig, AgentTool, ToolOutput } from "./types";
 import { toolToLlmSpec } from "./types";
 
 function publicToolResult(message: ToolResultMessage): ToolResultMessage {
@@ -15,6 +15,22 @@ function publicToolResult(message: ToolResultMessage): ToolResultMessage {
 
 function publicMessages(messages: Message[]): Message[] {
 	return messages.map((message) => (message.role === "toolResult" ? publicToolResult(message) : message));
+}
+
+/** One emitted output inside a tool's execution window, in emit order. */
+interface OutputRecord {
+	time: number;
+	text: string;
+	images?: ImageContent[];
+}
+
+function projectOutputs(outputs: OutputRecord[]): ToolResultContent[] {
+	const content: ToolResultContent[] = [];
+	for (const out of outputs) {
+		if (out.text) content.push({ type: "text", text: out.text });
+		for (const image of out.images ?? []) content.push(image);
+	}
+	return content;
 }
 
 export async function runAgentLoop(
@@ -203,45 +219,62 @@ async function runToolCall(
 	emit: AgentEventSink,
 	signal?: AbortSignal,
 ): Promise<ToolResultMessage> {
-	emit({
-		type: "tool_execution_start",
-		toolCallId: toolCall.id,
-		toolName: toolCall.name,
-		args: toolCall.arguments,
-	});
+	emit({ type: "tool_execution_start", toolCallId: toolCall.id, toolName: toolCall.name, args: toolCall.arguments });
 
 	const tool = tools.find((t) => t.name === toolCall.name);
-	let result: AgentToolResult;
-	let isError = false;
+	// Everything the model and the UI see is projected from these outputs; the
+	// tool's return value is just a status (plus the legacy content channel).
+	const outputs: OutputRecord[] = [];
+	const emitOutput = (text: string, images?: ImageContent[], isError?: boolean) => {
+		const time = Date.now();
+		outputs.push({ time, text, ...(images ? { images } : {}) });
+		emit({
+			type: "tool_output",
+			toolCallId: toolCall.id,
+			toolName: toolCall.name,
+			time,
+			text,
+			...(images ? { images } : {}),
+			...(isError ? { isError: true } : {}),
+		});
+	};
+	const output: ToolOutput = { text: (text, images) => emitOutput(text, images) };
 
+	let isError = false;
 	if (!tool) {
-		result = { content: [{ type: "text", text: `Tool not found: ${toolCall.name}` }], isError: true };
 		isError = true;
+		emitOutput(`Tool not found: ${toolCall.name}`, undefined, true);
 	} else {
 		try {
-			result = await tool.execute(toolCall.arguments, signal, emit);
+			const result = await tool.execute(toolCall.arguments, signal, output);
 			isError = result.isError === true;
+			// Migration compat: a tool that still returns content instead of
+			// emitting gets its blocks converted one-for-one.
+			if (outputs.length === 0) {
+				for (const block of result.content ?? []) {
+					if (block.type === "text") emitOutput(block.text);
+					else emitOutput("", [block]);
+				}
+			}
 		} catch (err) {
-			result = {
-				content: [{ type: "text", text: err instanceof Error ? err.message : String(err) }],
-				isError: true,
-			};
 			isError = true;
+			emitOutput(err instanceof Error ? err.message : String(err), undefined, true);
 		}
 	}
 
+	const content = projectOutputs(outputs);
 	emit({
 		type: "tool_execution_end",
 		toolCallId: toolCall.id,
 		toolName: toolCall.name,
-		result,
+		result: { content, isError },
 		isError,
 	});
 
 	return {
 		role: "toolResult",
 		toolCallId: toolCall.id,
-		content: result.content,
+		content,
 		...(isError ? { isError: true } : {}),
 	};
 }

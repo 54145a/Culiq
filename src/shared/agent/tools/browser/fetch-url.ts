@@ -115,7 +115,7 @@ export const fetchUrlTool: AgentTool = defineTool("fetch_url", {
 		// Keep read_dom's metadata header. The landed URL is not always the
 		// requested one (SPA routing, redirects, login walls), and without it the
 		// model cannot tell it is reading a different page than it asked for.
-		const textBlock = contentResult.content[0];
+		const textBlock = contentResult.content?.[0];
 		const raw = textBlock && "text" in textBlock ? textBlock.text : "";
 		const headerEnd = raw.indexOf("\n\n");
 		const header = headerEnd >= 0 ? raw.slice(0, headerEnd) : "";

@@ -80,6 +80,11 @@ export function agentEventToChunk(event: AgentEvent): Record<string, unknown> | 
 			};
 		}
 
+		case "tool_output":
+			// Outputs become data-output cards in the timeline phase; until then
+			// the call card's end event still carries the full result.
+			return null;
+
 		case "bridge_execution_start": {
 			bridgeArgs.set(event.toolCallId, event.args);
 			return {

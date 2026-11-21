@@ -15,6 +15,18 @@ export function setSubtaskTurnModel(signal: AbortSignal, modelId: string): void 
 	turnModels.set(signal, modelId);
 }
 
+/**
+ * The main turn's event sink, keyed the same way. The sub-agent's event stream
+ * is forwarded into the main conversation, but tools only see `ToolOutput` —
+ * not the raw event sink — so the sink travels through this registry instead
+ * of the execute() parameter.
+ */
+const turnSinks = new WeakMap<AbortSignal, AgentEventSink>();
+
+export function setSubtaskTurnSink(signal: AbortSignal, emit: AgentEventSink): void {
+	turnSinks.set(signal, emit);
+}
+
 export const subtaskTool: AgentTool = defineTool("subtask", {
 	parameters: {
 		type: "object",
@@ -33,13 +45,14 @@ export const subtaskTool: AgentTool = defineTool("subtask", {
 		additionalProperties: false,
 	},
 	executionMode: "sequential",
-	async execute(args, signal, emit?: AgentEventSink) {
+	async execute(args, signal) {
 		const task = String(args.task);
 		const maxTurns = typeof args.maxTurns === "number" ? Math.max(1, Math.floor(args.maxTurns)) : 5;
 		const tools = getTools().filter(
 			(tool) => !tool.custom && tool.name !== "subtask" && tool.name !== "sandbox_exec",
 		);
 		const subtaskId = `subtask-${crypto.randomUUID().slice(0, 8)}`;
+		const emit = signal ? turnSinks.get(signal) : undefined;
 		const text = await runSubagent(task, tools, getSystemPrompt({}), signal, maxTurns, subtaskId, emit, signal ? turnModels.get(signal) : undefined);
 		return { content: [{ type: "text", text }] };
 	},
