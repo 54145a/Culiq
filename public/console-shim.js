@@ -41,23 +41,23 @@
 	var emitting = false;
 
 	var serialize = function (value, depth) {
-		if (value === null) return "null";
-		if (value === undefined) return "undefined";
-		var type = typeof value;
-		if (type === "string") {
-			return value.length > TEXT_LIMIT ? value.slice(0, TEXT_LIMIT) + "…" : value;
-		}
-		if (type === "number" || type === "boolean" || type === "bigint") return String(value);
-		if (type === "function") return "[function " + ((value && value.name) || "anonymous") + "]";
-		if (type === "symbol") return String(value);
-		if (value instanceof Error) {
-			var stack = typeof value.stack === "string" ? value.stack : "";
-			var head = stack.split("\n").slice(0, 4).join("\n");
-			if (head.length > TEXT_LIMIT) head = head.slice(0, TEXT_LIMIT) + "…";
-			return head || value.name + ": " + value.message;
-		}
-		if (depth <= 0) return Array.isArray(value) ? "[array]" : "[object]";
 		try {
+			if (value === null) return "null";
+			if (value === undefined) return "undefined";
+			var type = typeof value;
+			if (type === "string") {
+				return value.length > TEXT_LIMIT ? value.slice(0, TEXT_LIMIT) + "…" : value;
+			}
+			if (type === "number" || type === "boolean" || type === "bigint") return String(value);
+			if (type === "function") return "[function " + ((value && value.name) || "anonymous") + "]";
+			if (type === "symbol") return String(value);
+			if (value instanceof Error) {
+				var stack = typeof value.stack === "string" ? value.stack : "";
+				var head = stack.split("\n").slice(0, 4).join("\n");
+				if (head.length > TEXT_LIMIT) head = head.slice(0, TEXT_LIMIT) + "…";
+				return head || value.name + ": " + value.message;
+			}
+			if (depth <= 0) return Array.isArray(value) ? "[array]" : "[object]";
 			var seen = new Set();
 			var json = JSON.stringify(value, function (_key, v) {
 				if (typeof v === "object" && v !== null) {
@@ -71,6 +71,8 @@
 			if (json === undefined) return String(value);
 			return json.length > TEXT_LIMIT ? json.slice(0, TEXT_LIMIT) + "…" : json;
 		} catch {
+			// Getters/toJSON/toString on hostile page objects can throw; capture
+			// degrades to a marker instead of ever reaching the page's call.
 			return "[unserializable]";
 		}
 	};
@@ -197,15 +199,20 @@
 			var original = console[name].bind(console);
 			var wrapped = function () {
 				var args = Array.prototype.slice.call(arguments);
-				if (name === "assert") {
-					// console.assert only prints on a failing condition — record
-					// it the same way instead of on every call.
-					if (!args[0]) {
-						var rest = args.slice(1);
-						emit("error", rest.length > 0 ? ["Assertion failed:"].concat(rest) : ["Assertion failed:"]);
+				try {
+					if (name === "assert") {
+						// console.assert only prints on a failing condition — record
+						// it the same way instead of on every call.
+						if (!args[0]) {
+							var rest = args.slice(1);
+							emit("error", rest.length > 0 ? ["Assertion failed:"].concat(rest) : ["Assertion failed:"]);
+						}
+					} else {
+						emit(LEVELS[name] || "log", args);
 					}
-				} else {
-					emit(LEVELS[name] || "log", args);
+				} catch {
+					// Capture must never break the page's console call: swallow
+					// anything the format path throws and still run the original.
 				}
 				return original.apply(null, args);
 			};
