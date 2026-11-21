@@ -35,6 +35,10 @@ const SUMMARY =
 	"sticky top-0 z-[1] m-0 flex cursor-pointer items-center justify-between gap-[8px] bg-background py-[6px] text-[0.78rem] font-semibold tracking-[0.06em] uppercase text-current/60 select-none list-none [&::-webkit-details-marker]:hidden";
 const HINT = "-mt-[8px] mb-0 text-[0.85rem] text-current/55 [overflow-wrap:anywhere]";
 const ACTIONS = "flex items-center justify-end gap-[10px] pt-[4px]";
+// Sticky save bar: same veil trick as the sticky group headers — the panel
+// background hides rows scrolling underneath while Save stays reachable at
+// the scrollport's bottom edge instead of the end of the form.
+const SAVE_BAR = "sticky bottom-0 z-[1] flex items-center justify-end gap-[10px] bg-background py-[6px]";
 const LIST = "grid gap-[6px]";
 const DESC = "min-w-0 flex-1 flex-auto [overflow-wrap:break-word]";
 const CHECK = "flex items-start gap-[8px] min-w-0 text-[0.85rem]";
@@ -933,7 +937,7 @@ export function SettingsView() {
 			<LocalToolsGroup settings={settings} dirty={dirty} />
 			<SkillsGroup />
 			<McpServersGroup />
-			<div className={ACTIONS}>
+			<div className={SAVE_BAR}>
 				<span className={`${STATUS} ${saveState === "err" ? "text-danger" : saveState === "ok" ? "text-success" : ""}`}>
 					{saveMsg}
 				</span>
