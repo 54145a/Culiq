@@ -12,3 +12,4 @@ build-icons.mjs
 ARCHITECTURE.md
 README.bak.md
 .playwright-mcp
+public/console-shim.js

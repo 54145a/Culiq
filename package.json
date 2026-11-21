@@ -8,9 +8,9 @@
 		"node": ">=22.18"
 	},
 	"scripts": {
-		"dev": "TARGET=chrome vite",
-		"dev:firefox": "TARGET=firefox vite",
-		"build": "pnpm run build:chrome && pnpm run build:firefox && node scripts/check-streamdown-classes.mjs",
+		"dev": "pnpm --filter @culiq/console-shim build && TARGET=chrome vite",
+		"dev:firefox": "pnpm --filter @culiq/console-shim build && TARGET=firefox vite",
+		"build": "pnpm --filter @culiq/console-shim build && pnpm run build:chrome && pnpm run build:firefox && node scripts/check-streamdown-classes.mjs",
 		"build:chrome": "TARGET=chrome vite build",
 		"build:firefox": "TARGET=firefox vite build",
 		"mcp:server": "pnpx --yes @modelcontextprotocol/server-everything streamableHttp",
@@ -20,7 +20,7 @@
 		"test:page-share": "node scripts/page-share-smoke.mjs",
 		"test:session-export": "node scripts/session-export-smoke.mjs",
 		"test:sandbox": "node scripts/sandbox-worker-smoke.mjs",
-		"test:console-shim": "node scripts/console-shim-smoke.mjs",
+		"test:console-shim": "pnpm --filter @culiq/console-shim build && node scripts/console-shim-smoke.mjs",
 		"test:dom-selector": "node scripts/dom-selector-smoke.mjs",
 		"test:wait-for": "node scripts/wait-for-smoke.mjs",
 		"test:sandbox-types": "node --import ./scripts/shared-alias-loader.mjs scripts/sandbox-types-smoke.mjs",
@@ -28,7 +28,7 @@
 		"test:release": "node scripts/release-invariants-smoke.mjs",
 		"test:i18n": "node scripts/i18n-smoke.mjs",
 		"check": "tsc --noEmit && tsc -p tsconfig.node.json --noEmit && tsc -p scripts/tsconfig.json --noEmit && tsc -p tsconfig.assets.json --noEmit",
-		"lint": "oxlint --type-aware",
+		"lint": "oxlint --type-aware --ignore-pattern public/console-shim.js",
 		"lint:fix": "oxlint --type-aware --fix"
 	},
 	"devDependencies": {

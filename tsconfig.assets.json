@@ -16,5 +16,6 @@
 			"@culiq/sandbox": ["./packages/culiq-sandbox/sandbox.d.ts"]
 		}
 	},
-	"include": ["public/**/*.js", "packages/create-culiq/**/*.js"]
+	"include": ["public/**/*.js", "packages/create-culiq/**/*.js"],
+	"exclude": ["public/console-shim.js"]
 }

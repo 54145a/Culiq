@@ -1,3 +1,5 @@
+packages:
+  - packages/*
 minimumReleaseAge: 30
 
 allowBuilds:
