@@ -92,7 +92,7 @@ export function notifyCreated(tabId: number, url?: string): void {
 	const time = Date.now();
 	const line = `[tab] ${tabId} created${url ? ` (${url})` : ""}`;
 	s.pending.push({ time, line });
-	run?.sink({ type: "tab_changed", time, transition: "created", tabId, ...(url ? { url } : {}) });
+	run?.sink({ type: "tab_changed", time, line, transition: "created", tabId, ...(url ? { url } : {}) });
 	schedulePersist();
 }
 
@@ -121,8 +121,9 @@ function onRemoved(tabId: number): void {
 	s.tracked = s.tracked.filter((id) => id !== tabId);
 	delete s.urls[tabId];
 	if (s.activeId === tabId) s.activeId = undefined;
-	s.pending.push({ time, line: `[tab] ${tabId} removed` });
-	run?.sink({ type: "tab_changed", time, transition: "removed", tabId });
+	const line = `[tab] ${tabId} removed`;
+	s.pending.push({ time, line });
+	run?.sink({ type: "tab_changed", time, line, transition: "removed", tabId });
 	schedulePersist();
 }
 
@@ -134,10 +135,12 @@ function onActivated(info: chrome.tabs.OnActivatedInfo): void {
 	if (!s.tracked.includes(info.tabId) && (from === undefined || !s.tracked.includes(from))) return;
 	const time = Date.now();
 	s.activeId = info.tabId;
-	s.pending.push({ time, line: `[tab] active: ${from ?? "?"} → ${info.tabId}` });
+	const line = `[tab] active: ${from ?? "?"} → ${info.tabId}`;
+	s.pending.push({ time, line });
 	run?.sink({
 		type: "tab_changed",
 		time,
+		line,
 		transition: "activated",
 		tabId: info.tabId,
 		...(from !== undefined ? { previousTabId: from } : {}),
@@ -153,10 +156,12 @@ function onUpdated(tabId: number, changeInfo: chrome.tabs.OnUpdatedInfo): void {
 	if (from === changeInfo.url) return;
 	const time = Date.now();
 	s.urls[tabId] = changeInfo.url;
-	s.pending.push({ time, line: `[tab] ${tabId} url: ${from ?? "?"} → ${changeInfo.url}` });
+	const line = `[tab] ${tabId} url: ${from ?? "?"} → ${changeInfo.url}`;
+	s.pending.push({ time, line });
 	run?.sink({
 		type: "tab_changed",
 		time,
+		line,
 		transition: "url",
 		tabId,
 		...(from ? { fromUrl: from } : {}),

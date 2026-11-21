@@ -5,6 +5,10 @@ import type { ImageContent } from "./types";
 // API calls into one badge.
 let usageSeq = 0;
 
+// Unique per output piece so the SDK's (type, id) merge cannot collapse
+// distinct outputs into one part.
+let outputSeq = 0;
+
 // Bridge args are only known at bridge_execution_start; the end event
 // carries just the result. Buffer them so the merged data-bridge part
 // ends up with arguments and result together.
@@ -81,10 +85,36 @@ export function agentEventToChunk(event: AgentEvent): Record<string, unknown> | 
 		}
 
 		case "tool_output":
-		// Outputs become data-output cards in the timeline phase; until then
-		// the call card's end event still carries the full result.
+			return {
+				type: "data-output",
+				id: `output-${++outputSeq}`,
+				data: {
+					source: { kind: "tool", name: event.toolName, toolCallId: event.toolCallId },
+					time: event.time,
+					text: event.text,
+					...(event.images && event.images.length > 0 ? { images: event.images } : {}),
+					...(event.isError ? { isError: true } : {}),
+				},
+			};
+
 		case "tab_changed":
-			return null;
+			return {
+				type: "data-output",
+				id: `output-${++outputSeq}`,
+				data: {
+					source: { kind: "system" },
+					time: event.time,
+					line: event.line,
+					tab: {
+						transition: event.transition,
+						tabId: event.tabId,
+						...(event.url ? { url: event.url } : {}),
+						...(event.previousTabId !== undefined ? { previousTabId: event.previousTabId } : {}),
+						...(event.fromUrl ? { fromUrl: event.fromUrl } : {}),
+						...(event.toUrl ? { toUrl: event.toUrl } : {}),
+					},
+				},
+			};
 
 		case "bridge_execution_start": {
 			bridgeArgs.set(event.toolCallId, event.args);

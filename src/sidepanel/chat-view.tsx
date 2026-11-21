@@ -10,7 +10,7 @@ import { Markdown } from "./markdown";
 import { ExtensionChatTransport } from "./extension-chat-transport";
 import { getPanelWindowId } from "./window";
 import type { BgToPanel, PanelToBg } from "@shared/transport/protocol";
-import type { ImageContent, ModelUsage } from "@shared/ai/types";
+import type { ImageContent, ModelUsage, OutputContent } from "@shared/ai/types";
 import { toolOutputText, toolOutputToContent } from "@shared/ai/tool-output";
 import { listUserCustomTools } from "@shared/custom-tools/storage";
 import type { CustomToolMeta } from "@shared/custom-tools/types";
@@ -150,6 +150,7 @@ function convertSessionToUI(session: Session): UIMessage[] {
 			}
 			// assistant
 			const blocks = typeof m.content === "string" ? [{ type: "text" as const, text: m.content }] : m.content;
+			const hasOutputBlocks = blocks.some((b) => (b as { type?: string }).type === "output");
 			const parts: UIMessage["parts"] = [];
 			let usageRestored = 0;
 			for (const block of blocks) {
@@ -180,36 +181,45 @@ function convertSessionToUI(session: Session): UIMessage[] {
 					},
 				} as never);
 			} else if (b.type === "toolCall") {
-				const output = resultText.get(b.id as string);
-				const toolName = b.name as string;
-				if (output) {
-					parts.push(
-						(output.isError
-							? {
-									type: `tool-${toolName}` as const,
-									toolCallId: b.id as string,
-									input: b.arguments,
-									state: "output-error" as const,
-									errorText: output.text,
-								}
-							: {
-									type: `tool-${toolName}` as const,
-									toolCallId: b.id as string,
-									input: b.arguments,
-									state: "output-available" as const,
-									output: { text: output.text, images: output.images },
-								}) as never,
-					);
-				} else {
-					parts.push({
-						type: `tool-${toolName}` as const,
-						toolCallId: b.id as string,
-						input: b.arguments,
-						state: "output-error" as const,
-						errorText: "Tool call was interrupted before a result was received.",
-					} as never);
-				}
-				} else if (b.type === "bridgeCall") {
+					const output = resultText.get(b.id as string);
+					const toolName = b.name as string;
+					if (hasOutputBlocks) {
+						// New sessions store each output piece as its own card; the
+						// call card carries just the call and its status.
+						const isError = output?.isError === true;
+						parts.push(
+							(isError
+								? { type: `tool-${toolName}` as const, toolCallId: b.id as string, input: b.arguments, state: "output-error" as const, errorText: "" }
+								: { type: `tool-${toolName}` as const, toolCallId: b.id as string, input: b.arguments, state: "output-available" as const, output: { text: "" } }) as never,
+						);
+					} else if (output) {
+						parts.push(
+							(output.isError
+								? {
+										type: `tool-${toolName}` as const,
+										toolCallId: b.id as string,
+										input: b.arguments,
+										state: "output-error" as const,
+										errorText: output.text,
+									}
+								: {
+										type: `tool-${toolName}` as const,
+										toolCallId: b.id as string,
+										input: b.arguments,
+										state: "output-available" as const,
+										output: { text: output.text, images: output.images },
+									}) as never,
+						);
+					} else {
+						parts.push({
+							type: `tool-${toolName}` as const,
+							toolCallId: b.id as string,
+							input: b.arguments,
+							state: "output-error" as const,
+							errorText: "Tool call was interrupted before a result was received.",
+						} as never);
+					}
+			} else if (b.type === "bridgeCall") {
 				parts.push({
 					type: "data-bridge" as const,
 					id: b.id as string,
@@ -217,6 +227,20 @@ function convertSessionToUI(session: Session): UIMessage[] {
 						name: b.name as string,
 						arguments: b.arguments,
 						...(b.result !== undefined ? { result: b.result, isError: b.isError === true } : {}),
+					},
+				} as never);
+			} else if (b.type === "output") {
+				const o = b as unknown as OutputContent;
+				parts.push({
+					type: "data-output" as const,
+					id: o.id,
+					data: {
+						source: o.source,
+						time: o.time,
+						...(o.text ? { text: o.text } : {}),
+						...(o.isError ? { isError: true } : {}),
+						...(o.line ? { line: o.line } : {}),
+						...(o.tab ? { tab: o.tab } : {}),
 					},
 				} as never);
 			} else if (b.type === "context" && b.text) {
@@ -290,6 +314,10 @@ function uiMessageToSessionMessage(m: UIMessage): Session["messages"] {
 	> = [];
 	const out: Session["messages"] = [];
 	let usage: ModelUsage | undefined;
+	// Tab-change outputs the SW projected into this message's tool results;
+	// re-appended to the last toolResult so the rebuilt provider history
+	// matches what the model saw live.
+	const systemLines: string[] = [];
 	for (const part of m.parts) {
 		const pt = part as { type: string; [key: string]: unknown };
 		if (pt.type === "text" && pt.text) {
@@ -355,6 +383,31 @@ function uiMessageToSessionMessage(m: UIMessage): Session["messages"] {
 					...(data.result !== undefined ? { result: data.result, isError: data.isError === true } : {}),
 				} as never);
 			}
+		} else if (pt.type === "data-output") {
+			const d = (part as { data?: OutputContent }).data;
+			if (!d) continue;
+			if (d.tab) {
+				// Images are not persisted (same rule as tool-result images); an
+				// output with no text has nothing to store.
+				blocks.push({
+					type: "output",
+					id: (part as { id?: string }).id ?? crypto.randomUUID(),
+					time: d.time,
+					source: d.source,
+					...(d.line ? { line: d.line } : {}),
+					tab: d.tab,
+				} as never);
+				if (d.line) systemLines.push(d.line);
+			} else if (d.text) {
+				blocks.push({
+					type: "output",
+					id: (part as { id?: string }).id ?? crypto.randomUUID(),
+					time: d.time,
+					source: d.source,
+					text: d.text,
+					...(d.isError ? { isError: true } : {}),
+				} as never);
+			}
 		} else if (pt.type === "data-compress") {
 			const data = (part as { data: unknown }).data;
 			if (typeof data === "string" && data) blocks.push({ type: "compress", summary: data } as never);
@@ -381,6 +434,15 @@ function uiMessageToSessionMessage(m: UIMessage): Session["messages"] {
 					outputTokens: data.output ?? 0,
 					...(data.cache !== undefined ? { cacheReadTokens: data.cache } : {}),
 				};
+			}
+		}
+	}
+	if (systemLines.length > 0) {
+		for (let i = out.length - 1; i >= 0; i--) {
+			const message = out[i];
+			if (message.role === "toolResult") {
+				message.content.push({ type: "text", text: systemLines.join("\n") });
+				break;
 			}
 		}
 	}
@@ -452,12 +514,93 @@ function ErrorCard({ text }: { text: string }) {
 	);
 }
 
-function ToolCardView({ toolName, part }: { toolName: string; part: { toolCallId: string; input: unknown; state: string; output?: unknown; errorText?: string } }) {
+interface OutputCardData {
+	source: { kind: "tool" | "system"; name?: string; toolCallId?: string };
+	time: number;
+	text?: string;
+	images?: Array<{ mediaType: string; data: string }>;
+	isError?: boolean;
+	line?: string;
+	tab?: {
+		transition: "created" | "removed" | "activated" | "url";
+		tabId: number;
+		url?: string;
+		previousTabId?: number;
+		fromUrl?: string;
+		toUrl?: string;
+	};
+}
+
+function tabHeadline(tab: NonNullable<OutputCardData["tab"]>): string {
+	switch (tab.transition) {
+		case "created":
+			return t("card_tab_created", [String(tab.tabId)]);
+		case "removed":
+			return t("card_tab_removed", [String(tab.tabId)]);
+		case "activated":
+			return t("card_tab_activated", [String(tab.previousTabId ?? "?"), String(tab.tabId)]);
+		case "url":
+			return t("card_tab_url", [String(tab.tabId), tab.fromUrl ?? "?", tab.toUrl ?? "?"]);
+	}
+}
+
+/** One piece of tool or system output on the timeline. Tab transitions render
+ *  as a localized one-liner; tool outputs expand to their text and images. */
+function OutputCard({ data }: { data: OutputCardData }) {
+	const [expanded, setExpanded] = useState(false);
+	const isError = data.isError === true;
+	const status = isError ? "error" : "ok";
+	const time = new Date(data.time).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" });
+	const tab = data.tab;
+	const isTab = tab !== undefined;
+	const headline = tab ? tabHeadline(tab) : (data.source.name ?? "");
+	const hasBody = !isTab && (Boolean(data.text) || (data.images?.length ?? 0) > 0);
+	return (
+		<li className={`${TOOL_CARD} ${TOOL_BORDER[status]}`}>
+			<div
+				className={TOOL_HEAD}
+				role={hasBody ? "button" : undefined}
+				tabIndex={hasBody ? 0 : undefined}
+				aria-expanded={hasBody ? expanded : undefined}
+				title={hasBody ? t("card_expand_title") : undefined}
+				onClick={() => {
+					if (hasBody) setExpanded(!expanded);
+				}}
+				onKeyDown={(e) => {
+					if (hasBody && (e.key === "Enter" || e.key === " ")) {
+						e.preventDefault();
+						setExpanded(!expanded);
+					}
+				}}
+			>
+				{hasBody && <span className={`${TOOL_CHEVRON} ${expanded ? "rotate-90" : ""}`} aria-hidden="true">▸</span>}
+				<code className="flex-1 font-semibold text-primary">{headline}</code>
+				<span className="text-[0.7rem] text-current/40">{time}</span>
+				<span className={`text-[0.7rem] tracking-[0.04em] uppercase ${isTab ? "text-current/40" : TOOL_STATUS_COLOR[status]}`}>
+					{t(isTab ? "card_source_system" : isError ? "card_status_error" : "card_status_ok")}
+				</span>
+			</div>
+			{isTab && data.tab?.url && <pre className={TOOL_BODY}>{data.tab.url}</pre>}
+			{expanded && hasBody && (
+				<div className={TOOL_BODY}>
+					{(data.images ?? []).map((img, i) => (
+						<img key={i} src={`data:${img.mediaType};base64,${img.data}`} className="my-[4px] max-w-full rounded-[4px]" alt={t("card_screenshot_alt", [String(i + 1)])} />
+					))}
+					{data.text && <span>{data.text}</span>}
+				</div>
+			)}
+		</li>
+	);
+}
+
+function ToolCardView({ toolName, part, hideOutput }: { toolName: string; part: { toolCallId: string; input: unknown; state: string; output?: unknown; errorText?: string }; hideOutput?: boolean }) {
 	const [expanded, setExpanded] = useState(false);
 	const status = part.state.includes("error") ? "error" : part.state.includes("available") && part.output !== undefined ? "ok" : "running";
-	const result = part.errorText ?? toolOutputText(part.output);
+	// When the call's outputs render as their own cards, the call card shows
+	// only the call and its status — the content would otherwise appear twice.
+	const result = hideOutput ? "" : (part.errorText ?? toolOutputText(part.output));
 	// Check if output contains image data
-	const images = typeof part.output === "object" && part.output !== null && "images" in part.output
+	const images = !hideOutput && typeof part.output === "object" && part.output !== null && "images" in part.output
 		? (part.output as { images: Array<{ mediaType: string; data: string }> }).images
 		: [];
 	return (
@@ -1020,6 +1163,15 @@ function MessageView({ msg, thinkingExpanded, isEditing, onEdit, onCancelEdit }:
 	if (msg.role === "assistant") {
 		const elements: JSX.Element[] = [];
 		let textContent = "";
+		// Tool calls whose outputs render as separate cards hide their own
+		// merged result so the content never appears twice.
+		const outputCallIds = new Set<string>();
+		for (const part of msg.parts) {
+			const d = (part as { type?: string; data?: OutputCardData }).data;
+			if ((part as { type?: string }).type === "data-output" && d?.source.kind === "tool" && d.source.toolCallId) {
+				outputCallIds.add(d.source.toolCallId);
+			}
+		}
 		for (let i = 0; i < msg.parts.length; i++) {
 			const part = msg.parts[i] as { type: string; [key: string]: unknown };
 			if (part.type === "text") {
@@ -1081,29 +1233,35 @@ function MessageView({ msg, thinkingExpanded, isEditing, onEdit, onCancelEdit }:
 					errorText: d.isError ? d.result : undefined,
 				};
 				elements.push(<ToolCardView key={`br-${part.id as string}`} toolName={d.name} part={bridgePart} />);
+			} else if (part.type === "data-output" && typeof part.data === "object") {
+				if (textContent) {
+					elements.push(<div className="text whitespace-normal" key={`t-${i}`}><Markdown>{textContent}</Markdown></div>);
+					textContent = "";
+				}
+				elements.push(<OutputCard key={(part as { id?: string }).id ?? `out-${i}`} data={part.data as OutputCardData} />);
 			} else if (part.type === "tool-invocation") {
-				if (textContent) {
-					elements.push(<div className="text whitespace-normal" key={`t-${i}`}><Markdown>{textContent}</Markdown></div>);
-					textContent = "";
+					if (textContent) {
+						elements.push(<div className="text whitespace-normal" key={`t-${i}`}><Markdown>{textContent}</Markdown></div>);
+						textContent = "";
+					}
+					const tp = part as unknown as { toolCallId: string; toolName: string; input: unknown; state: string; output?: unknown; errorText?: string };
+					elements.push(<ToolCardView key={tp.toolCallId ?? i} toolName={tp.toolName} part={tp} hideOutput={outputCallIds.has(tp.toolCallId)} />);
+				} else if (part.type.startsWith("tool-")) {
+					if (textContent) {
+						elements.push(<div className="text whitespace-normal" key={`t-${i}`}><Markdown>{textContent}</Markdown></div>);
+						textContent = "";
+					}
+					const toolName = part.type.slice(5);
+					const toolPart = part as { type: string; toolCallId: string; input: unknown; state: string; output?: unknown; errorText?: string };
+					elements.push(<ToolCardView key={toolPart.toolCallId ?? i} toolName={toolName} part={toolPart} hideOutput={outputCallIds.has(toolPart.toolCallId)} />);
 				}
-				const tp = part as unknown as { toolCallId: string; toolName: string; input: unknown; state: string; output?: unknown; errorText?: string };
-				elements.push(<ToolCardView key={tp.toolCallId ?? i} toolName={tp.toolName} part={tp} />);
-			} else if (part.type.startsWith("tool-")) {
-				if (textContent) {
-					elements.push(<div className="text whitespace-normal" key={`t-${i}`}><Markdown>{textContent}</Markdown></div>);
-					textContent = "";
-				}
-				const toolName = part.type.slice(5);
-				const toolPart = part as { type: string; toolCallId: string; input: unknown; state: string; output?: unknown; errorText?: string };
-				elements.push(<ToolCardView key={toolPart.toolCallId ?? i} toolName={toolName} part={toolPart} />);
-			}
 		}
 		if (textContent) {
 			elements.push(<div className="text whitespace-normal" key="t-end"><Markdown>{textContent}</Markdown></div>);
 		}
 		if (elements.length === 0) return null;
 		const isCard = (el: JSX.Element) =>
-			el.type === ToolCardView || el.type === ContextCard || el.type === UsageBadge || el.type === SubtaskCard || el.type === ErrorCard;
+			el.type === ToolCardView || el.type === ContextCard || el.type === UsageBadge || el.type === SubtaskCard || el.type === ErrorCard || el.type === OutputCard;
 		if (elements.every((el) => !isCard(el))) {
 			return <li className={ASSISTANT_MSG}>{elements}</li>;
 		}

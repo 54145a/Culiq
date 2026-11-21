@@ -98,6 +98,8 @@ export type AgentEvent =
 	| WithSubtaskId<{
 			type: "tab_changed";
 			time: number;
+			/** Neutral English line for the provider projection, formatted once at the source. */
+			line: string;
 			transition: "created" | "removed" | "activated" | "url";
 			tabId: number;
 			url?: string;

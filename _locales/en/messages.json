@@ -23,6 +23,9 @@
 	"card_sent": {
 		"message": "sent"
 	},
+	"card_source_system": {
+		"message": "system"
+	},
 	"card_status_error": {
 		"message": "error"
 	},
@@ -34,6 +37,18 @@
 	},
 	"card_subtask": {
 		"message": "subtask"
+	},
+	"card_tab_activated": {
+		"message": "Active tab: $1 → $2"
+	},
+	"card_tab_created": {
+		"message": "Tab $1 opened"
+	},
+	"card_tab_removed": {
+		"message": "Tab $1 closed"
+	},
+	"card_tab_url": {
+		"message": "Tab $1 URL: $2 → $3"
 	},
 	"card_subtask_messages_one": {
 		"message": "$1 message"

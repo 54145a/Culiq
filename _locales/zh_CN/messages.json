@@ -23,6 +23,9 @@
 	"card_sent": {
 		"message": "已发送"
 	},
+	"card_source_system": {
+		"message": "系统"
+	},
 	"card_status_error": {
 		"message": "失败"
 	},
@@ -34,6 +37,18 @@
 	},
 	"card_subtask": {
 		"message": "子任务"
+	},
+	"card_tab_activated": {
+		"message": "活动标签页：$1 → $2"
+	},
+	"card_tab_created": {
+		"message": "标签页 $1 已打开"
+	},
+	"card_tab_removed": {
+		"message": "标签页 $1 已关闭"
+	},
+	"card_tab_url": {
+		"message": "标签页 $1 URL：$2 → $3"
 	},
 	"card_subtask_messages_one": {
 		"message": "$1 条消息"

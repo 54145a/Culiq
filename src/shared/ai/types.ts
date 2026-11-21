@@ -48,6 +48,30 @@ export interface ContextContent {
 	text: string;
 }
 
+/**
+ * One piece of tool or system output, rendered as its own card. Tool outputs
+ * carry the text the provider projection also holds; tab outputs carry the
+ * transition fields the UI localizes plus the neutral English `line` the
+ * provider history was built with. Display-only: never provider content.
+ */
+export interface OutputContent {
+	type: "output";
+	id: string;
+	time: number;
+	source: { kind: "tool" | "system"; name?: string; toolCallId?: string };
+	text?: string;
+	isError?: boolean;
+	line?: string;
+	tab?: {
+		transition: "created" | "removed" | "activated" | "url";
+		tabId: number;
+		url?: string;
+		previousTabId?: number;
+		fromUrl?: string;
+		toUrl?: string;
+	};
+}
+
 export interface ErrorContent {
 	type: "error";
 	text: string;
@@ -59,7 +83,8 @@ export type AssistantContent =
 	| ToolCallContent
 	| BridgeCallContent
 	| ContextContent
-	| ErrorContent;
+	| ErrorContent
+	| OutputContent;
 
 export interface UserMessage {
 	role: "user";

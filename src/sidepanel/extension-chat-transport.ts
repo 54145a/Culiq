@@ -38,7 +38,10 @@ function uiMessagesToAgentMessages(messages: UIMessage[]): Message[] {
 		const content: AssistantContent[] = [];
 		const results: ToolResultMessage[] = [];
 		let reasoningContent = "";
-	let hasProviderContent = false;
+		let hasProviderContent = false;
+		// Tab-change outputs the SW projected into this message's tool results;
+		// re-appended so the rebuilt history matches what the model saw live.
+		const systemLines: string[] = [];
 		for (const part of m.parts) {
 			const type = (part as { type?: string }).type;
 			if (type === "text" && (part as { text?: string }).text) {
@@ -61,6 +64,9 @@ function uiMessagesToAgentMessages(messages: UIMessage[]): Message[] {
 			} else if (type === "data-compress") {
 				const data = (part as { data?: unknown }).data;
 				if (typeof data === "string" && data) content.push({ type: "context", text: data } as ContextContent);
+			} else if (type === "data-output") {
+				const d = (part as { data?: { source?: { kind?: string }; line?: string } }).data;
+				if (d?.source?.kind === "system" && d.line) systemLines.push(d.line);
 			} else if (type === "tool-invocation") {
 				const tp = part as { toolCallId: string; toolName: string; input?: unknown; output?: unknown; errorText?: string };
 				content.push({
@@ -103,6 +109,10 @@ function uiMessagesToAgentMessages(messages: UIMessage[]): Message[] {
 		// (HTTP 400), so it must never reach the model. Tool calls
 		// always set hasProviderContent, so tool results stay paired.
 		if (hasProviderContent) out.push(assistantMessage);
+		if (systemLines.length > 0 && results.length > 0) {
+			const last = results[results.length - 1];
+			last.content.push({ type: "text", text: systemLines.join("\n") });
+		}
 		out.push(...results);
 	}
 	return pruneOldImages(out);
