@@ -66,8 +66,10 @@ export interface SandboxRequest {
  *
  * Events dispatched on the sandbox are relayed to the host: the primary use
  * is emitting extra tool-output entries, which reach the conversation as
- * their own card each:
+ * their own card each. `output(text)` is the convenience wrapper for that:
  *
+ *   sandbox.output("done 1/3");
+ *   // identical to:
  *   sandbox.dispatchEvent(new CustomEvent("output", { detail: "done 1/3" }));
  */
 export interface CuliqSandbox extends EventTarget {
@@ -224,6 +226,14 @@ export interface CuliqSandbox extends EventTarget {
 
 	/** Get sandbox API docs. */
 	docs(options?: { name?: string }): Promise<string>;
+
+	/**
+	 * Emit a piece of tool output. Each emitted piece reaches the conversation
+	 * as its own entry (visible to the user and the model), so a long-running
+	 * tool can report progress or deliver results incrementally instead of one
+	 * big return value.
+	 */
+	output(text: string): void;
 }
 
 /**

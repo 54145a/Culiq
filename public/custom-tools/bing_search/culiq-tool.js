@@ -21,7 +21,7 @@ export default {
 		const limit = maxChars && maxChars > 0 ? maxChars : 200000;
 		const result = await sandbox.fetchUrl({ url, mode: "readable_html", maxChars: limit, selector: "#b_results" });
 		const text = `search: ${query}\nengine: bing\n\n${result}`;
-		sandbox.dispatchEvent(new CustomEvent("output", { detail: text }));
+		sandbox.output(text);
 		return text;
 	},
 };

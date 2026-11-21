@@ -111,6 +111,9 @@ function createSandbox(sess) {
     }
     return nativeDispatch(event);
   };
+  // Convenience wrapper over the dispatch idiom above — one call per output
+  // piece, identical to sandbox.dispatchEvent(new CustomEvent("output", ...)).
+  sandbox.output = (text) => sandbox.dispatchEvent(new CustomEvent("output", { detail: text }));
   return sandbox;
 }
 

@@ -104,7 +104,7 @@ export const TOOL_CATALOG = {
 			"Top-level helpers take one options object, e.g. `sandbox.click({ selector: \"#submit\" })`, `sandbox.type({ selector, text })`, `sandbox.navigate({ url })`, `sandbox.fetchUrl({ url, mode })`, `sandbox.readDom({ mode })`, `sandbox.evalInTab({ tabId, world, code })`; the positional chrome bridge is `sandbox.chrome.tabs.*` / `sandbox.chrome.windows.*`. Call `sandbox.docs(name)` for the full declarations. " +
 			"No DOM and no direct chrome.* inside the worker; all calls are proxied through the background. " +
 			"Do NOT call multiple sandbox tools concurrently (e.g. via Promise.all) — sandbox tools operate on the same tab and must be called sequentially. For batch operations (several pages or queries), write the loop inside the sandbox_exec code so everything returns together in one round trip. " +
-			"Emit extra output entries with `sandbox.dispatchEvent(new CustomEvent(\"output\", { detail }))`. " +
+			"Emit extra output entries with `sandbox.output(text)`. " +
 			"State persists within the turn. Top-level await supported; `return X` to send a value back.",
 		uiLabel: "tool_label_sandbox_exec",
 	},

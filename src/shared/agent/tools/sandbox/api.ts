@@ -393,6 +393,8 @@ export function generateSandboxDts(): string {
 		"  file(path: string): { text(): Promise<string>; remove(): Promise<void> };",
 		"  dir(path: string): { children(): Promise<Array<{ name: string; kind: string }>>; create(): Promise<void>; remove(): Promise<void> };",
 		"  write(path: string, content: string): Promise<void>;",
+		"  // Emit a piece of tool output. Each piece becomes its own conversation entry.",
+		"  output(text: string): void;",
 		"  chrome: {",
 	];
 	for (const [ns, methods] of namespaceMap()) {
