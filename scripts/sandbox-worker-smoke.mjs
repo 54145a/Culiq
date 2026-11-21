@@ -62,7 +62,7 @@ const host = windowListeners[0];
 const wait = (ms) => new Promise((r) => setTimeout(r, 10));
 
 host({ data: { __culiq: "sandbox", sessionId: "s1", data: { kind: "init", paths } } });
-host({ data: { __culiq: "sandbox", sessionId: "s1", data: { kind: "eval", id: 1, code: "return await sandbox.chrome.tabs.query({ active: true })" } } });
+host({ data: { __culiq: "sandbox", sessionId: "s1", data: { kind: "eval", id: 1, code: "return JSON.stringify(await sandbox.chrome.tabs.query({ active: true }))" } } });
 await wait();
 
 const bridge = parentPosted.find((m) => m.data.kind === "bridge");

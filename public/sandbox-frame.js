@@ -13,31 +13,6 @@
  *   frame -> parent:  { __culiq: "sandbox", sessionId, data }   eval-result / bridge (request) / event (relayed sandbox.dispatchEvent)
  */
 
-function serialize(v) {
-  const seen = new WeakSet();
-  try {
-    return JSON.stringify(v, function (_k, val) {
-      if (val === undefined) return "[undefined]";
-      if (val === null) return null;
-      if (typeof val === "function") return "[Function " + (val.name || "anonymous") + "]";
-      if (typeof val === "symbol") return val.toString();
-      if (typeof val === "bigint") return val.toString() + "n";
-      if (val instanceof Error) return { __type: "Error", name: val.name, message: val.message, stack: val.stack };
-      if (val instanceof Date) return { __type: "Date", iso: val.toISOString() };
-      if (val instanceof RegExp) return val.toString();
-      if (val instanceof Map) return { __type: "Map", entries: Array.from(val.entries()).slice(0, 50) };
-      if (val instanceof Set) return { __type: "Set", values: Array.from(val.values()).slice(0, 50) };
-      if (typeof val === "object") {
-        if (seen.has(val)) return "[Circular]";
-        seen.add(val);
-      }
-      return val;
-    }, 2);
-  } catch (err) {
-    return "[stringify failed: " + (err instanceof Error ? err.message : String(err)) + "]";
-  }
-}
-
 /** Create a proxy that exposes the response metadata and forwards method calls to the SW. */
 function createResponseProxy(sess, response) {
   const metadata = { status: response.status, ok: response.ok, headers: response.headers };
@@ -178,7 +153,10 @@ window.addEventListener("message", (e) => {
       try {
         const fn = new Function("sandbox", "return (async () => { " + data.code + " })()");
         const value = await fn(sess.sandbox);
-        send(sess, { kind: "eval-result", id: data.id, ok: true, value: typeof value === "string" ? value : serialize(value) });
+        // Only strings cross back. Custom tools are typed `string` at author
+        // time and sandbox_exec no longer reads the return value, so a
+        // non-string return is a contract violation — dropped, not rescued.
+        send(sess, { kind: "eval-result", id: data.id, ok: true, value: typeof value === "string" ? value : undefined });
       } catch (err) {
         send(sess, { kind: "eval-result", id: data.id, ok: false, error: (err && (err.stack || err.message)) || String(err) });
       }
