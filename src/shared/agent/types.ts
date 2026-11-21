@@ -56,6 +56,13 @@ export interface AgentLoopConfig {
 	contextWindow?: number;
 	sessionId?: string;
 	reasoning?: "none" | "minimal" | "low" | "medium" | "high" | "xhigh";
+	/**
+	 * Drain queued system outputs (tab changes) not yet projected into any
+	 * tool result. Called before each model request; the returned lines are
+	 * appended to the previous turn's last toolResult, or held when there is
+	 * none yet.
+	 */
+	flushOutput?: () => string | undefined;
 }
 
 type WithSubtaskId<T> = T & { subtaskId?: string };
@@ -87,6 +94,16 @@ export type AgentEvent =
 			text: string;
 			images?: ImageContent[];
 			isError?: boolean;
+	  }>
+	| WithSubtaskId<{
+			type: "tab_changed";
+			time: number;
+			transition: "created" | "removed" | "activated" | "url";
+			tabId: number;
+			url?: string;
+			previousTabId?: number;
+			fromUrl?: string;
+			toUrl?: string;
 	  }>
 	| WithSubtaskId<{ type: "bridge_execution_start"; toolCallId: string; toolName: string; args: unknown[] }>
 	| WithSubtaskId<{

@@ -1,4 +1,4 @@
-import { getActiveTab, setTargetTab } from "@shared/transport/tab-rpc";
+import { getActiveTab, notifyTabCreated, setTargetTab } from "@shared/transport/tab-rpc";
 import { isStandaloneMode } from "@shared/standalone";
 import type { AgentTool } from "../../types";
 import { waitForTabComplete } from "./wait";
@@ -54,6 +54,7 @@ export const navigateTool: AgentTool = defineTool("navigate", {
 			const created = await chrome.tabs.create({ url, active: shouldFocus });
 			if (created.id === undefined) throw new Error("Failed to create tab.");
 			tabId = created.id;
+			notifyTabCreated(tabId, created.url ?? url);
 		} else {
 			const current = await getActiveTab();
 			const updated = await chrome.tabs.update(current.id as number, { url });

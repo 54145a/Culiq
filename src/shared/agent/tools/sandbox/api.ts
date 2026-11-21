@@ -1,4 +1,4 @@
-import { getActiveTab } from "@shared/transport/tab-rpc";
+import { getActiveTab, notifyTabCreated } from "@shared/transport/tab-rpc";
 import type { Capability } from "@shared/config";
 import { readDomTool, clickTool, typeTool } from "../browser/dom";
 import { navigateTool } from "../browser/navigate";
@@ -80,7 +80,11 @@ export const BRIDGE_SPEC: Record<string, BridgeSpecEntry> = {
 		get: bridge("Get a tab by id.", ([id]) => chrome.tabs.get(Number(id))),
 		update: bridge("Update a tab, e.g. { active: true } to focus or { url } to navigate.", ([id, props]) =>
 			chrome.tabs.update(Number(id), props as chrome.tabs.UpdateProperties)),
-		create: bridge("Open a new tab (non-destructive).", ([props]) => chrome.tabs.create(props as chrome.tabs.CreateProperties)),
+		create: bridge("Open a new tab (non-destructive).", ([props]) =>
+			chrome.tabs.create(props as chrome.tabs.CreateProperties).then((tab) => {
+				if (tab.id !== undefined) notifyTabCreated(tab.id, tab.url);
+				return tab;
+			})),
 		duplicate: bridge("Duplicate a tab (non-destructive).", ([id]) => chrome.tabs.duplicate(Number(id))),
 		reload: bridge("Reload a tab; defaults to the active tab.", async ([id, props]) => {
 			if (id === undefined) {

@@ -16,6 +16,25 @@ export function isProtectedUrl(url: string): boolean {
 let panelWindowId: number | undefined;
 let targetTabId: number | undefined;
 
+// Watch hooks, wired by the background's tab watcher. Resolutions report
+// "the agent is now operating on this tab" (watch-set entry); creations
+// report a genuinely new tab (watch-set entry + a `created` output).
+let tabResolvedHook: ((tab: chrome.tabs.Tab) => void) | undefined;
+let tabCreatedHook: ((tabId: number, url?: string) => void) | undefined;
+
+export function setTabResolvedHook(hook: (tab: chrome.tabs.Tab) => void): void {
+	tabResolvedHook = hook;
+}
+
+export function setTabCreatedHook(hook: (tabId: number, url?: string) => void): void {
+	tabCreatedHook = hook;
+}
+
+/** Report a tab created by agent tooling; forwards to the watcher hook. */
+export function notifyTabCreated(tabId: number, url?: string): void {
+	tabCreatedHook?.(tabId, url);
+}
+
 /**
  * Pin the tab the tools operate on (used by `switch_tab` and `navigate`) so that
  * later calls in the same turn follow the selected tab instead of the panel's.
@@ -48,6 +67,12 @@ export async function getPanelWindowTab(): Promise<chrome.tabs.Tab | undefined> 
  * tab in a normal window. Never throws; getActiveTab() adds the guards.
  */
 export async function findTargetTab(): Promise<chrome.tabs.Tab | undefined> {
+	const tab = await findTargetTabUncaptured();
+	if (tab) tabResolvedHook?.(tab);
+	return tab;
+}
+
+async function findTargetTabUncaptured(): Promise<chrome.tabs.Tab | undefined> {
 	if (targetTabId !== undefined) {
 		const pinned = await chrome.tabs.get(targetTabId).catch(() => undefined);
 		if (pinned?.url && !PROTECTED_URL.test(pinned.url)) return pinned;

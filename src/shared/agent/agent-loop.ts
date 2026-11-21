@@ -65,6 +65,15 @@ export async function runAgentLoop(
 		const summary = await maybeCompressContext(context, config, signal);
 		if (summary) emit({ type: "context_compressed", summary });
 
+		// Project queued system outputs (tab changes) into the provider stream
+		// before the request: they append to the previous turn's last tool
+		// result. With no toolResult yet the lines stay queued for the next turn.
+		const pendingOutput = config.flushOutput?.();
+		if (pendingOutput) {
+			const last = context.messages[context.messages.length - 1];
+			if (last?.role === "toolResult") last.content.push({ type: "text", text: pendingOutput });
+		}
+
 		const assistantMessage = await streamAssistantResponse(context, config, emit, signal, cumulative);
 		context.messages.push(assistantMessage);
 		emit({ type: "message_end", message: assistantMessage });

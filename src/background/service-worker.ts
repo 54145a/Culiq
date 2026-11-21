@@ -7,7 +7,8 @@ import { ensureCustomToolsLoaded, refreshCustomTools, syncBuiltinTools } from "@
 import { runSubagent } from "@shared/agent/subagent";
 import { CAPABILITIES, loadSettings, resolveModelId, type Capability } from "@shared/config";
 import { closeMcp, createMcpTools } from "@shared/mcp";
-import { callContent, findTargetTab, isProtectedUrl, setPanelWindow, setTargetTab } from "@shared/transport/tab-rpc";
+import { callContent, findTargetTab, isProtectedUrl, setPanelWindow, setTargetTab, setTabCreatedHook, setTabResolvedHook } from "@shared/transport/tab-rpc";
+import * as tabWatch from "./tab-watch";
 import { captureScreenshotContent } from "@shared/agent/tools/browser/screenshot";
 import { type ImageContent, type TextContent } from "@shared/ai/types";
 import { type ChatContextMode } from "@shared/transport/protocol";
@@ -65,6 +66,11 @@ self.addEventListener("unhandledrejection", (e: PromiseRejectionEvent) => {
 });
 
 const activeTurns = new Map<string, { controller: AbortController; port: chrome.runtime.Port }>();
+
+// Tab watcher hooks: report every tab the tools resolve and every tab the
+// agent's tooling creates, so its transitions reach the model and the UI.
+setTabResolvedHook((tab) => tabWatch.noteResolved(tab));
+setTabCreatedHook((tabId, url) => tabWatch.notifyCreated(tabId, url));
 
 import { setPopupWindowId, clearIfMatches, isStandaloneMode, getPopupWindowId } from "@shared/standalone";
 chrome.windows.onRemoved.addListener((id) => {
@@ -167,6 +173,7 @@ async function handleChat(msg: Extract<PanelToBg, { type: "chat_send" }>, send: 
 		setSubtaskTurnModel(controller.signal, model.id);
 		setSubtaskTurnSink(controller.signal, (event) => send({ type: "agent_event", turnId, event }));
 		setTargetTab(undefined);
+		await tabWatch.setSession(msg.sessionId ?? "default");
 
 		// Per-model capability overrides. All capabilities are enabled by default
 		// (including every sandbox-exposed tool) except `screenshot`, which is
@@ -182,7 +189,11 @@ async function handleChat(msg: Extract<PanelToBg, { type: "chat_send" }>, send: 
 			const lastSent = msg.messages[msg.messages.length - 1];
 			const wantsPageShare = msg.contextMode === "page+screenshot" && lastSent?.role === "user";
 			const pageShare = wantsPageShare ? await buildPageShare(controller.signal, enabled.has("screenshot")) : null;
-			const context = await buildSendTimeContext(msg.contextMode, pageShare !== null);
+			let context = await buildSendTimeContext(msg.contextMode, pageShare !== null);
+			// Fold the tab diff into the send-time context: one text serves both
+			// the model (user message) and the UI (Context card).
+			const tabDiff = await tabWatch.diffNow();
+			if (tabDiff) context = [context, `Tab changes since last send:\n${tabDiff.join("\n")}`].filter(Boolean).join("\n\n");
 			const mcpTools = await createMcpTools(controller.signal);
 			const customOverride = msg.enabledCustomTools;
 			const allTools = [
@@ -244,6 +255,7 @@ async function handleChat(msg: Extract<PanelToBg, { type: "chat_send" }>, send: 
 				},
 				eventSink: (event) => send({ type: "agent_event", turnId, event }),
 			});
+			tabWatch.startRun(msg.sessionId ?? "default", (event) => send({ type: "agent_event", turnId, event }));
 			await runAgentLoop(
 				{
 					systemPrompt,
@@ -255,6 +267,7 @@ async function handleChat(msg: Extract<PanelToBg, { type: "chat_send" }>, send: 
 					contextManagement: settings.contextManagement,
 					contextWindow: model.contextWindow,
 					sessionId: msg.sessionId,
+					flushOutput: () => tabWatch.drainPending(),
 					...(msg.reasoning ? { reasoning: msg.reasoning as "none" | "minimal" | "low" | "medium" | "high" | "xhigh" } : model.reasoning ? { reasoning: model.reasoning } : {}),
 				},
 				(event) => send({ type: "agent_event", turnId, event }),
@@ -262,6 +275,7 @@ async function handleChat(msg: Extract<PanelToBg, { type: "chat_send" }>, send: 
 				[context, pageShare?.summary].filter(Boolean).join("\n\n") || undefined,
 			);
 		} finally {
+			tabWatch.endRun();
 			closeSandbox(controller.signal);
 			await closeMcp(controller.signal);
 			activeTurns.delete(turnId);
