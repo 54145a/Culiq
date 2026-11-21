@@ -3,11 +3,11 @@
 export default {
 	name: "bing_search",
 	description:
-		"Search the web using Bing and return the extracted result text. ALWAYS use this tool first when you need to find documentation, guides, external resources, or the URL of any specific file, page, or asset. NEVER construct or guess a URL from memory — guessed URLs frequently return 404 because paths and hosts change. Instead, search for the exact resource name, take the live URL from the results, then fetch that URL. Opens the results page, reads the result list (the #b_results items), and returns the readable content so the agent can follow up with read_dom, query, or click.",
+		"Search the web with Bing and return the result list as readable text — titles, URLs, and snippets. Use it for current facts, documentation, or finding a page when you don't have its URL: pick the live URL from the results and open it with `fetch_url`. Never construct or guess a URL from memory — invented paths and hosts frequently 404, so search for the resource by name instead. If the user already gave a URL, skip this and `fetch_url` the page directly. Keep queries short and focused: a few distinctive keywords beat a long stack of terms, and when the first query misses it is better to narrow or reword than to pile on more words. Opens the Bing results page, reads the result list (the #b_results items), and returns the readable content truncated to `maxChars`.",
 	parameters: {
 		type: "object",
 		properties: {
-			query: { type: "string", description: "The search query." },
+			query: { type: "string", description: "The search query. Bing operators such as `site:`, quoted phrases, and `-term` exclusions are supported." },
 			maxChars: { type: "number", description: "Truncate the extracted results to this many chars. Default 200000." },
 		},
 		required: ["query"],
