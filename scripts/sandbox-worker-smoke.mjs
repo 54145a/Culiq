@@ -48,6 +48,11 @@ const context = createContext({
 	RegExp,
 	Object,
 	Array,
+	// WinterTC floor: the real sandboxed iframe has these natively; the bare
+	// VM context needs them injected for the frame's EventTarget sandbox.
+	EventTarget,
+	Event,
+	CustomEvent,
 });
 runInContext(src, context);
 
