@@ -147,8 +147,17 @@ jobs:
       # the desired end state, so it is skipped rather than retried. Without
       # this, re-running a tag — or a release whose packages were published
       # locally first — fails on the first package and never reaches the rest.
+      # `CI: "true"` is not redundant. pnpm skips its publish-branch check when
+      # it sees CI, which a tag build needs: actions/checkout leaves a detached
+      # HEAD, and the default publish branch is main. pnpm/setup replaces the
+      # step environment, so the runner's own CI variable does not reach the
+      # shell — without this the publish fails with ERR_PNPM_GIT_UNKNOWN_BRANCH.
+      # Setting it keeps the remaining checks, including the dirty-tree guard
+      # that `--no-git-checks` would drop.
       - name: Publish @culiq/sandbox
         working-directory: packages/culiq-sandbox
+        env:
+          CI: "true"
         run: |
           name=$(node -p "require('./package.json').name")
           version=$(node -p "require('./package.json').version")
@@ -162,6 +171,8 @@ jobs:
       # package must already be resolvable when a scaffolded project installs.
       - name: Publish create-culiq
         working-directory: packages/create-culiq
+        env:
+          CI: "true"
         run: |
           name=$(node -p "require('./package.json').name")
           version=$(node -p "require('./package.json').version")
