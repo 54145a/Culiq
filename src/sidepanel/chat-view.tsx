@@ -141,6 +141,21 @@ function convertSessionToUI(session: Session): UIMessage[] {
 			resultText.set(m.toolCallId, { text, images, isError: m.isError === true });
 		}
 	}
+	// Sessions written since the output channel keep each tool-output piece as
+	// its own `output` block on the assistant message, leaving the paired
+	// toolResult empty. Index those by tool call so the result text can be put
+	// back together — see the toolCall branch below.
+	const outputsByCall = new Map<string, Array<{ text?: string; isError?: boolean }>>();
+	for (const m of session.messages) {
+		if (m.role !== "assistant" || typeof m.content === "string") continue;
+		for (const block of m.content) {
+			const o = block as unknown as OutputContent;
+			if (o.type !== "output" || o.source?.kind !== "tool" || !o.source.toolCallId) continue;
+			const list = outputsByCall.get(o.source.toolCallId) ?? [];
+			list.push({ text: o.text, isError: o.isError });
+			outputsByCall.set(o.source.toolCallId, list);
+		}
+	}
 	return session.messages
 		.filter((m) => m.role !== "toolResult")
 		.map((m) => {
@@ -184,13 +199,18 @@ function convertSessionToUI(session: Session): UIMessage[] {
 					const output = resultText.get(b.id as string);
 					const toolName = b.name as string;
 					if (hasOutputBlocks) {
-						// New sessions store each output piece as its own card; the
-						// call card carries just the call and its status.
-						const isError = output?.isError === true;
+						// New sessions store each output piece as its own card; the call
+						// card carries just the call and its status. The text still has to
+						// be rebuilt from those pieces: the next request's history is
+						// converted from these UI parts, so an empty result would drop the
+						// tool output the model already saw.
+						const pieces = outputsByCall.get(b.id as string) ?? [];
+						const isError = pieces.some((p) => p.isError === true) || output?.isError === true;
+						const text = pieces.map((p) => p.text ?? "").join("\n");
 						parts.push(
 							(isError
-								? { type: `tool-${toolName}` as const, toolCallId: b.id as string, input: b.arguments, state: "output-error" as const, errorText: "" }
-								: { type: `tool-${toolName}` as const, toolCallId: b.id as string, input: b.arguments, state: "output-available" as const, output: { text: "" } }) as never,
+								? { type: `tool-${toolName}` as const, toolCallId: b.id as string, input: b.arguments, state: "output-error" as const, errorText: text }
+								: { type: `tool-${toolName}` as const, toolCallId: b.id as string, input: b.arguments, state: "output-available" as const, output: { text } }) as never,
 						);
 					} else if (output) {
 						parts.push(
