@@ -16,16 +16,11 @@ permissions:
   contents: read
 
 jobs:
+  # Both targets build in one job. A matrix would check out and install the
+  # workspace twice to save four seconds of bundling, and it splits the log so a
+  # firefox-only failure is easy to miss.
   build:
     runs-on: ubuntu-latest
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - target: chrome
-            ext: zip
-          - target: firefox
-            ext: xpi
     steps:
       - uses: actions/checkout@v5
 
@@ -52,27 +47,31 @@ jobs:
           require-lockfile: true
 
       - name: Lint, type check and smoke tests
-        if: matrix.target == 'chrome'
         run: pnpm lint && pnpm check && pnpm test
 
-      - name: Build ${{ matrix.target }}
+      # Builds both targets; each writes its own dist-<target> directory.
+      - name: Build
         env:
           VERSION: ${{ steps.meta.outputs.version }}
-        run: pnpm build:${{ matrix.target }}
+        run: pnpm build
 
-      - name: Verify built manifest matches the tag
+      - name: Verify built manifests match the tag
         if: steps.meta.outputs.version != ''
-        run: node scripts/verify-manifest-version.mjs ${{ matrix.target }} ${{ steps.meta.outputs.version }}
+        run: |
+          for target in chrome firefox; do
+            node scripts/verify-manifest-version.mjs "$target" "${{ steps.meta.outputs.version }}"
+          done
 
-      - name: Package ${{ matrix.ext }}
+      - name: Package
         run: |
           mkdir -p artifacts
-          (cd dist-${{ matrix.target }} && zip -qr "../artifacts/culiq-${{ steps.meta.outputs.tag }}-${{ matrix.target }}.${{ matrix.ext }}" .)
+          (cd dist-chrome && zip -qr "../artifacts/culiq-${{ steps.meta.outputs.tag }}-chrome.zip" .)
+          (cd dist-firefox && zip -qr "../artifacts/culiq-${{ steps.meta.outputs.tag }}-firefox.xpi" .)
 
       - uses: actions/upload-artifact@v7
         with:
-          name: culiq-${{ steps.meta.outputs.tag }}-${{ matrix.target }}
-          path: artifacts/*.${{ matrix.ext }}
+          name: culiq-${{ steps.meta.outputs.tag }}
+          path: artifacts/*
           retention-days: 30
 
   release:
@@ -82,6 +81,8 @@ jobs:
     permissions:
       contents: write
     steps:
+      # `merge-multiple` drops the per-artifact directory, so both files land
+      # directly in `artifacts/` — which is the glob action-gh-release uses.
       - uses: actions/download-artifact@v8
         with:
           path: artifacts

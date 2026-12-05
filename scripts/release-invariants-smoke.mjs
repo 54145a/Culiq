@@ -115,9 +115,9 @@ const create = readJson("packages/create-culiq/package.json");
 // `sandbox-frame.html` and `public/` are build artifacts of `build:assets`, and
 // they are gitignored. CRXJS resolves the manifest's `sandbox.pages` entry
 // against the repo root, so a build that skips `build:assets` fails with
-// "Cannot resolve entry module sandbox-frame.html". CI only ran the smoke tests
-// (which build the frame as a side effect) on the chrome leg, so the firefox leg
-// — tests skipped — broke while chrome kept passing.
+// "Cannot resolve entry module sandbox-frame.html". This only broke in CI on a
+// clean checkout, and only for whichever target did not happen to run the smoke
+// tests first.
 {
 	const scripts = root.scripts ?? {};
 	for (const target of ["chrome", "firefox"]) {
@@ -129,6 +129,22 @@ const create = readJson("packages/create-culiq/package.json");
 		!String(scripts.build ?? "").includes("build:assets"),
 		String(scripts.build),
 	);
+}
+
+// 4c. One job builds both targets.
+//
+// A matrix checked out and installed the workspace twice to save a few seconds
+// of bundling, and it split the log across two runs. Both targets write their
+// own `dist-<target>`, so a single job can build them in sequence.
+{
+	const workflow = parse(readFileSync(new URL("../.github/workflows/build.yml", import.meta.url), "utf8"));
+	const build = workflow.jobs.build;
+	check("the build job has no matrix", build.strategy?.matrix === undefined, JSON.stringify(build.strategy));
+	const runOf = (step) => String(step?.run ?? "");
+	const allRun = (build.steps ?? []).map(runOf).join("\n");
+	check("the build job builds both targets", /pnpm build\b/.test(allRun), allRun.slice(0, 120));
+	check("it packages both targets", /dist-chrome/.test(allRun) && /dist-firefox/.test(allRun));
+	check("it verifies both manifests", /for target in chrome firefox/.test(allRun));
 }
 
 // 5. Everything that will be published is publishable.
