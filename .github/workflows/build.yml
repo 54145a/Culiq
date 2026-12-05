@@ -158,16 +158,22 @@ jobs:
       # A first release is often a prerelease, which lands on `beta` and leaves
       # `latest` unset. Scaffolded projects ask for `@culiq/sandbox@latest`, so
       # without this the template would 404 until a stable release shipped.
+      #
+      # `create-culiq` is a special case: 0.0.0 is a reserved-name placeholder
+      # with no bin and no index.js, so `pnpm create culiq` fails with
+      # ERR_PNPM_DLX_NO_BIN. It still *resolves* as a latest, so a plain
+      # existence check would leave `latest` on the placeholder forever.
       - name: Point latest at the first published version
         if: steps.meta.outputs.prerelease == 'true'
         env:
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
         run: |
           for pkg in @culiq/sandbox create-culiq; do
-            if npm view "$pkg@latest" version >/dev/null 2>&1; then
-              echo "$pkg already has a latest release — leaving it alone"
+            current=$(npm view "$pkg@latest" version 2>/dev/null || true)
+            if [[ -n "$current" && "$current" != "0.0.0" ]]; then
+              echo "$pkg latest is already $current — leaving it alone"
             else
-              echo "$pkg has no latest tag yet; pointing it at ${{ steps.meta.outputs.version }}"
+              echo "$pkg has no usable latest (${current:-unset}); pointing it at ${{ steps.meta.outputs.version }}"
               npm dist-tag add "$pkg@${{ steps.meta.outputs.version }}" latest
             fi
           done

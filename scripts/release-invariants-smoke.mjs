@@ -51,6 +51,16 @@ const create = readJson("packages/create-culiq/package.json");
 
 	check("workflow verifies both package versions", /for dir in packages\/culiq-sandbox packages\/create-culiq/.test(workflow));
 	check("workflow sets latest when a prerelease is the first publish", /dist-tag add .* latest/.test(workflow));
+
+	// create-culiq is published today as a 0.0.0 reserved-name placeholder with
+	// no bin, so it resolves as a `latest` while being unusable. A guard that
+	// only checks whether `latest` exists would keep `pnpm create culiq` broken
+	// forever, so the placeholder version must be treated as absent.
+	check(
+		"latest guard ignores the 0.0.0 placeholder",
+		/"\$current" != "0\.0\.0"/.test(workflow),
+		"the dist-tag step must not treat 0.0.0 as a usable latest",
+	);
 }
 
 // 4. The template must resolve the types package by the name that is published.
