@@ -8,6 +8,7 @@
  * Run: node scripts/release-invariants-smoke.mjs
  */
 import { readFileSync } from "node:fs";
+import { parse } from "yaml";
 
 let pass = 0;
 let fail = 0;
@@ -41,28 +42,45 @@ const create = readJson("packages/create-culiq/package.json");
 
 // 3. The workflow publishes both, and publishes the types package first.
 {
-	const workflow = readFileSync(new URL("../.github/workflows/build.yml", import.meta.url), "utf8");
-	check("workflow publishes @culiq/sandbox", /working-directory: packages\/culiq-sandbox/.test(workflow));
-	check("workflow publishes create-culiq", /working-directory: packages\/create-culiq/.test(workflow));
+	const workflow = parse(readFileSync(new URL("../.github/workflows/build.yml", import.meta.url), "utf8"));
+	const job = workflow.jobs["publish-npm"];
+	const steps = job?.steps ?? [];
+	/** The step whose `working-directory` publishes the given package. */
+	const publishStep = (dir) => steps.find((step) => step["working-directory"] === dir);
+	const runOf = (step) => String(step?.run ?? "");
+	const allRun = steps.map(runOf).join("\n");
 
-	const sandboxAt = workflow.indexOf("working-directory: packages/culiq-sandbox");
-	const createAt = workflow.indexOf("working-directory: packages/create-culiq");
+	check("workflow publishes @culiq/sandbox", Boolean(publishStep("packages/culiq-sandbox")));
+	check("workflow publishes create-culiq", Boolean(publishStep("packages/create-culiq")));
+
+	const sandboxAt = steps.findIndex((step) => step["working-directory"] === "packages/culiq-sandbox");
+	const createAt = steps.findIndex((step) => step["working-directory"] === "packages/create-culiq");
 	check("types package is published before the scaffolder", sandboxAt >= 0 && createAt > sandboxAt, `sandbox@${sandboxAt} create@${createAt}`);
 
-	check("workflow verifies both package versions", /for dir in packages\/culiq-sandbox packages\/create-culiq/.test(workflow));
-	check("workflow sets latest when a prerelease is the first publish", /dist-tag add .* latest/.test(workflow));
+	check("workflow verifies both package versions", /for dir in packages\/culiq-sandbox packages\/create-culiq/.test(allRun));
+	check("workflow sets latest when a prerelease is the first publish", /dist-tag add .* latest/.test(allRun));
 
 	// The setup step installs both pnpm and Node. That also removed
 	// actions/setup-node, which was what turned `registry-url` +
 	// NODE_AUTH_TOKEN into the registry `.npmrc` the publish steps relied on.
-	// The token must now come from pnpm's own variable, or publishing fails
-	// with E401 while everything before it stays green.
-	check("workflow sets up pnpm and Node in one step", /uses: pnpm\/setup@/.test(workflow));
-	check("no step still depends on actions/setup-node", !/actions\/setup-node@/.test(workflow), "publish auth came from its registry-url");
-	check("publish auth comes from pnpm's own token variable", /pnpm_config__auth:/.test(workflow));
+	const uses = steps.map((step) => String(step.uses ?? ""));
+	check("workflow sets up pnpm and Node in one step", uses.some((u) => u.startsWith("pnpm/setup@")));
+	check("no step still depends on actions/setup-node", !uses.some((u) => u.startsWith("actions/setup-node@")), "publish auth came from its registry-url");
+
+	// Publishing authenticates through OIDC, so the job needs `id-token: write`
+	// and must not carry a long-lived token. Without the permission pnpm falls
+	// back to configured credentials, which do not exist in CI — the publish
+	// then fails with E401 after everything before it stayed green.
+	check("publish job grants id-token: write", job?.permissions?.["id-token"] === "write", JSON.stringify(job?.permissions));
+	const envKeys = [...Object.keys(job?.env ?? {}), ...steps.flatMap((step) => Object.keys(step.env ?? {}))];
+	check(
+		"no long-lived npm token is wired into the workflow",
+		!envKeys.some((k) => /NODE_AUTH_TOKEN|pnpm_config__auth/i.test(k)),
+		envKeys.join(","),
+	);
 
 	// pnpm/setup does not install npm, so the dist-tag step must not call it.
-	check("dist-tag step does not call npm", !/\bnpm (view|dist-tag)\b/.test(workflow));
+	check("dist-tag step does not call npm", !/\bnpm (view|dist-tag)\b/.test(allRun));
 
 	// create-culiq is published today as a 0.0.0 reserved-name placeholder with
 	// no bin, so it resolves as a `latest` while being unusable. A guard that
@@ -70,7 +88,7 @@ const create = readJson("packages/create-culiq/package.json");
 	// forever, so the placeholder version must be treated as absent.
 	check(
 		"latest guard ignores the 0.0.0 placeholder",
-		/"\$current" != "0\.0\.0"/.test(workflow),
+		/"\$current" != "0\.0\.0"/.test(allRun),
 		"the dist-tag step must not treat 0.0.0 as a usable latest",
 	);
 }

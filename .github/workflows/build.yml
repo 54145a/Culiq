@@ -101,17 +101,10 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: read
-    # pnpm/setup replaces setup-node, which is what used to write the registry
-    # `.npmrc` from `registry-url` + NODE_AUTH_TOKEN. pnpm reads the token from
-    # its own multi-registry variable instead; job-level env so every publish
-    # and dist-tag step sees it, not just the setup step.
-    env:
-      pnpm_config__auth: |
-        {
-          "https://registry.npmjs.org": {
-            "@": { "authToken": ${{ toJSON(secrets.NPM_TOKEN) }} }
-          }
-        }
+      # Trusted publishing: pnpm exchanges this OIDC identity for a
+      # short-lived registry token scoped to the package being published.
+      # No long-lived npm token is stored.
+      id-token: write
     steps:
       - uses: actions/checkout@v5
 
@@ -167,6 +160,11 @@ jobs:
       # with no bin and no index.js, so `pnpm create culiq` fails with
       # ERR_PNPM_DLX_NO_BIN. It still *resolves* as a latest, so a plain
       # existence check would leave `latest` on the placeholder forever.
+      #
+      # This needs "Allow npm dist-tag" ticked on each package's trusted
+      # publisher; publishing and dist-tag rights are granted independently.
+      # Once a usable `latest` exists the loop does nothing, so the step is
+      # harmless on later releases even without that permission.
       - name: Point latest at the first published version
         if: steps.meta.outputs.prerelease == 'true'
         run: |

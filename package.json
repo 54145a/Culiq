@@ -45,7 +45,8 @@
 		"tailwindcss": "^4.3.5",
 		"type-fest": "^6.0.3",
 		"typescript": "^7.0.2",
-		"vite": "^8.3.8"
+		"vite": "^8.3.8",
+		"yaml": "^2.9.1"
 	},
 	"dependencies": {
 		"@ai-sdk/anthropic": "^4.0.107",
