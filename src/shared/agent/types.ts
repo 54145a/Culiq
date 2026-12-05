@@ -57,12 +57,12 @@ export interface AgentLoopConfig {
 	sessionId?: string;
 	reasoning?: "none" | "minimal" | "low" | "medium" | "high" | "xhigh";
 	/**
-	 * Drain queued system outputs (tab changes) not yet projected into any
-	 * tool result. Called before each model request; the returned lines are
-	 * appended to the previous turn's last toolResult, or held when there is
-	 * none yet.
+	 * Queued system output (tab transitions) awaiting projection, and a commit
+	 * that drops them once they have been appended. They are separate calls so a
+	 * turn with no tool result to append to leaves the lines queued instead of
+	 * discarding them.
 	 */
-	flushOutput?: () => string | undefined;
+	flushOutput?: () => { text: string; commit: () => void } | undefined;
 }
 
 type WithSubtaskId<T> = T & { subtaskId?: string };

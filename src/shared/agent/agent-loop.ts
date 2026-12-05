@@ -67,11 +67,15 @@ export async function runAgentLoop(
 
 		// Project queued system outputs (tab changes) into the provider stream
 		// before the request: they append to the previous turn's last tool
-		// result. With no toolResult yet the lines stay queued for the next turn.
+		// result. With no toolResult yet the lines stay queued for the next turn,
+		// so the queue is only dropped after the append actually happened.
 		const pendingOutput = config.flushOutput?.();
 		if (pendingOutput) {
 			const last = context.messages[context.messages.length - 1];
-			if (last?.role === "toolResult") last.content.push({ type: "text", text: pendingOutput });
+			if (last?.role === "toolResult") {
+				last.content.push({ type: "text", text: pendingOutput.text });
+				pendingOutput.commit();
+			}
 		}
 
 		const assistantMessage = await streamAssistantResponse(context, config, emit, signal, cumulative);

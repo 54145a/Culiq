@@ -170,15 +170,26 @@ function onUpdated(tabId: number, changeInfo: chrome.tabs.OnUpdatedInfo): void {
 	schedulePersist();
 }
 
-/** Lines for system outputs not yet projected; drains the queue. */
-export function drainPending(): string | undefined {
+/** Lines for system outputs not yet projected. */
+export function peekPending(): string | undefined {
 	if (!currentSessionId) return undefined;
 	const s = state();
 	if (s.pending.length === 0) return undefined;
-	const lines = s.pending.map((p) => p.line);
+	return s.pending.map((p) => p.line).join("\n");
+}
+
+/**
+ * Remove the queued lines once they have been projected into a message.
+ * Callers must only drain after the projection actually happened: draining
+ * unconditionally discards tab transitions whenever there is no tool result
+ * to append them to.
+ */
+export function drainPending(): void {
+	if (!currentSessionId) return;
+	const s = state();
+	if (s.pending.length === 0) return;
 	s.pending = [];
 	schedulePersist();
-	return lines.join("\n");
 }
 
 /**
@@ -189,14 +200,17 @@ export function drainPending(): string | undefined {
 export async function diffNow(): Promise<string[] | undefined> {
 	if (!currentSessionId) return undefined;
 	const s = state();
-	const lines = s.pending.map((p) => p.line);
-	s.pending = [];
+	// The queue is only cleared once the diff has been computed. Awaiting the
+	// live tab list can throw, and clearing first would discard transitions that
+	// were never reported.
+	const pendingLines = s.pending.map((p) => p.line);
 
 	const tabs = await chrome.tabs.query({});
 	const live = new Map<number, chrome.tabs.Tab>();
 	for (const tab of tabs) {
 		if (tab.id !== undefined) live.set(tab.id, tab);
 	}
+	const lines: string[] = [...pendingLines];
 	const stillTracked: number[] = [];
 	for (const id of s.tracked) {
 		const tab = live.get(id);
@@ -224,6 +238,7 @@ export async function diffNow(): Promise<string[] | undefined> {
 		s.activeId = active.id;
 	}
 
+	s.pending = [];
 	schedulePersist();
 	return lines.length > 0 ? lines : undefined;
 }
