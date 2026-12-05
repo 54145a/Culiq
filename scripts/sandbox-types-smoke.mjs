@@ -118,50 +118,52 @@ for (const [method, tool] of toolBridges) {
 
 // What a tool module sees when its top level runs.
 //
-// The declarations used to claim `sandbox` was unavailable until `execute`. It
-// is not: the whole module is wrapped in `new Function("sandbox", …)` and
-// invoked per call, so top-level code can call it, and does so once per
-// invocation rather than once per session. Pin the actual shape, since the doc
-// comment is the only thing telling authors what to expect.
+// A custom tool's module body is evaluated separately from the call, in a
+// function that takes no `sandbox` parameter, so its scope chain has no
+// `sandbox` binding: a top-level reference is a `ReferenceError` rather than a
+// silent `undefined`. Only the returned definition is invoked with the sandbox.
+// Mirror `buildCustomToolAgentTool`'s template so this test fails if that
+// separation is lost — shadowing the name with `undefined` would look similar
+// but let `typeof sandbox` and property access through.
 {
-	const wrap = (code) => new Function("sandbox", `return (async () => { ${code} })()`);
+	const prepareModuleSource = (source) =>
+		source.replace(/^([ \t]*)export\s+default\s+/m, "$1const __culiq_default = ").replace(/;\s*$/, "");
 
-	const sandbox = { calls: [], output(text) { this.calls.push(text); } };
-	const moduleCode = [
-		"const seen = typeof sandbox;",
-		'sandbox.output("top-level");',
-		'export default { name: "t", execute: async () => seen };',
-	]
-		.join("\n")
-		.replace(/^([ \t]*)export\s+default\s+/m, "$1const __culiq_default = ")
-		.replace(/;\s*$/, "");
+	/** Reproduce the code build.ts sends, then run it the way the frame does. */
+	const runTool = async (artifact, sandbox) => {
+		const moduleSource = prepareModuleSource(artifact);
+		const factory = `new Function(${JSON.stringify(`${moduleSource}\nreturn __culiq_default;`)})`;
+		const code = [`const __culiq_def = await ${factory}();`, "return await __culiq_def.execute(sandbox, {});"].join("\n");
+		const fn = new Function("sandbox", `return (async () => { ${code} })()`);
+		return fn(sandbox);
+	};
 
-	const topLevelReachesSandbox = await wrap(`${moduleCode}\nreturn await __culiq_default.execute();`)(sandbox);
-	check("a tool's top level can reach sandbox", topLevelReachesSandbox === "object", String(topLevelReachesSandbox));
-	check("top-level sandbox calls happen before execute returns", sandbox.calls.length === 1, JSON.stringify(sandbox.calls));
-
-	// `sandbox` is the wrapper's parameter, not a global.
-	check("sandbox is a parameter, not a global", await wrap("return typeof globalThis.sandbox;")() === "undefined");
+	const probe = await runTool(
+		[
+			"const topType = typeof sandbox;",
+			'const direct = (() => { try { sandbox; return "reached"; } catch (e) { return e.constructor.name; } })();',
+			'export default { name: "t", execute: async (sandbox) => topType + "|" + direct + "|" + typeof sandbox };',
+		].join("\n"),
+		{ output() {} },
+	);
+	check("a tool's top level cannot reach sandbox", probe.startsWith("undefined|ReferenceError"), probe);
+	check("execute still receives the sandbox", probe.endsWith("|object"), probe);
 
 	// The module body is re-evaluated per invocation, not cached once.
+	delete globalThis.__culiqRuns;
 	const counting = [
 		"globalThis.__culiqRuns = (globalThis.__culiqRuns ?? 0) + 1;",
 		'export default { name: "t", execute: async () => globalThis.__culiqRuns };',
-	]
-		.join("\n")
-		.replace(/^([ \t]*)export\s+default\s+/m, "$1const __culiq_default = ")
-		.replace(/;\s*$/, "");
-	const invoke = () => wrap(`${counting}\nreturn await __culiq_default.execute();`)();
-	delete globalThis.__culiqRuns;
-	await invoke();
-	await invoke();
+	].join("\n");
+	await runTool(counting, {});
+	await runTool(counting, {});
 	check("the module body runs once per invocation", globalThis.__culiqRuns === 2, String(globalThis.__culiqRuns));
 	delete globalThis.__culiqRuns;
 
 	// The wrapper is a plain function body, so module syntax is not available.
 	const syntaxError = (src) => {
 		try {
-			wrap(src);
+			new Function("sandbox", `return (async () => { ${src} })()`);
 			return null;
 		} catch (err) {
 			return err instanceof SyntaxError ? err.message : String(err);
@@ -169,11 +171,15 @@ for (const [method, tool] of toolBridges) {
 	};
 	check("import statements are rejected", /import statement outside a module/.test(syntaxError('import x from "y";') ?? ""));
 	check("export statements are rejected", /Unexpected token 'export'/.test(syntaxError("export const a = 1;") ?? ""));
-	check("top-level await works", await wrap("return await Promise.resolve(1);")() === 1);
+	check(
+		"top-level await works",
+		await new Function("sandbox", 'return (async () => { return await Promise.resolve(1); })()')() === 1,
+	);
 
 	// The doc comment is the contract authors read, so it must not contradict
 	// the behaviour pinned above.
-	check("declarations do not claim sandbox is unavailable at module time", !/NOT available at module evaluation time/i.test(DTS));
+	check("declarations say a top-level sandbox reference throws", /top-level reference to `sandbox` throws/i.test(DTS));
+	check("declarations no longer claim sandbox is reachable at module time", !/top-level code can already reach it/i.test(DTS));
 }
 
 // The declarations assume a DOM environment but must not impose one.

@@ -17,11 +17,11 @@
  *     },
  *   };
  *
- * The whole module is evaluated inside a function that receives `sandbox` as
- * its parameter, so top-level code can already reach it. Keep calls inside
- * `execute` anyway: the module body runs again on every invocation, so work at
- * the top level is repeated each time, and only `execute` receives the agent's
- * input.
+ * The module body is evaluated before `execute` is called, in a scope that has
+ * no `sandbox` binding: a top-level reference to `sandbox` throws a
+ * `ReferenceError`. The module runs again on every invocation, so setup work
+ * belongs inside `execute`, which is also the only place that receives the
+ * agent's input.
  *
  * Sandbox bridge methods return strings (via toolText), not ToolResult objects.
  * Only `sandbox.fetch` returns a SandboxResponse.
