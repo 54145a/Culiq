@@ -166,6 +166,12 @@ export const BRIDGE_SPEC: Record<string, BridgeSpecEntry> = {
 		(args) => listTabsTool.execute(optionalOpts(args, "listTabs") as never).then(toolText),
 		listTabsTool,
 	),
+	activeTab: bridge(
+		"Resolve the tab the agent is operating on — the one beside the panel, not merely the focused window's active tab. Returns { id, url, title } or null. Use its id with `evalInTab` rather than querying for an active tab yourself: in pop-out mode the active tab of the current window is Culiq's own popup.",
+		async () => {
+			const tab = await getActiveTab().catch(() => undefined);
+			return tab ? { id: tab.id, url: tab.url, title: tab.title } : null;
+		}),
 	switchTab: bridge(
 		"Activate a tab by id and focus its window (identical to the `switch_tab` tool).",
 		(args) => {
@@ -375,6 +381,7 @@ const MANUAL_SIGNATURES: Record<string, string> = {
 	evalInAllFrames: 'evalInAllFrames(options: { tabId: number; world?: "isolated" | "main"; code: string }): Promise<string>',
 	subtask: "subtask(options: { task: string }): Promise<string>",
 	docs: "docs(options?: { name?: string }): Promise<string>",
+	activeTab: "activeTab(): Promise<{ id?: number; url?: string; title?: string } | null>",
 };
 
 /** Signature for a top-level bridge: derived from its tool when it has one. */

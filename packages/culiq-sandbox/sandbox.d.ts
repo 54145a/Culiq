@@ -224,6 +224,14 @@ export interface CuliqSandbox extends EventTarget {
 	/** List open tabs. */
 	listTabs(options?: { max?: number }): Promise<string>;
 
+	/**
+	 * Resolve the tab the agent is operating on — the one beside the panel,
+	 * not merely the focused window's active tab. Returns null when no usable
+	 * tab exists. Use its `id` with `evalInTab`: querying for the active tab
+	 * yourself returns Culiq's own popup in pop-out mode.
+	 */
+	activeTab(): Promise<{ id?: number; url?: string; title?: string } | null>;
+
 	/** Switch to a tab. */
 	switchTab(options: { tabId: number }): Promise<string>;
 

@@ -27,8 +27,10 @@ export default {
 		const dataUrl = await sandbox.dataUrl(path, type);
 		if (dataUrl == null) throw new Error(`set_file_input: file not found in OPFS: ${path}`);
 
-		const tabs = await sandbox.chrome.tabs.query({ active: true, currentWindow: true });
-		const tab = Array.isArray(tabs) ? tabs[0] : null;
+		// Resolve the tab the agent is operating on. Querying for the current
+		// window's active tab returns Culiq's own popup in pop-out mode, so the
+		// upload would target the wrong page.
+		const tab = await sandbox.activeTab();
 		if (!tab || typeof tab.id !== "number") throw new Error("set_file_input: no active tab");
 
 		const code = [
