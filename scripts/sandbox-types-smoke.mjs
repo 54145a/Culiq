@@ -116,6 +116,28 @@ for (const [method, tool] of toolBridges) {
 	}
 }
 
+// The declarations assume a DOM environment but must not impose one.
+//
+// Tool code does run in a browser context, so `CuliqSandbox extends EventTarget`
+// needs the DOM lib to resolve. The temptation is to put
+// `/// <reference lib="dom" />` at the top of this file, which makes it work
+// everywhere — and silently rewrites the global scope of every project that
+// imports the types, so a Node project would start type-checking `document`.
+// An import must not decide the consumer's `lib`; declaring it in the project's
+// own tsconfig is the supported way, and that is what the scaffolder generates.
+{
+	check("declarations do not force a lib into consumers", !/^\s*\/\/\/\s*<reference\s+lib=/m.test(DTS), "a reference lib= overrides the consumer's lib");
+
+	// Every project that compiles against these declarations must supply the
+	// DOM lib itself, or `EventTarget` is an unresolved name.
+	const consumers = ["tsconfig.json", "packages/builtin-tools/tsconfig.json", "packages/create-culiq/template/tsconfig.json"];
+	for (const path of consumers) {
+		const raw = readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
+		const lib = JSON.parse(raw.replace(/^\s*\/\/.*$/gm, "")).compilerOptions?.lib ?? [];
+		check(`${path} supplies the DOM lib`, lib.some((l) => /^dom$/i.test(l)), lib.join(","));
+	}
+}
+
 // A types-only package must not ship code.
 {
 	const pkg = JSON.parse(readFileSync(new URL("../packages/culiq-sandbox/package.json", import.meta.url), "utf8"));

@@ -1,4 +1,3 @@
-/// <reference lib="dom" />
 /**
  * Authoring types for Culiq custom tools.
  *
@@ -28,9 +27,14 @@
  * context, so every standard global (EventTarget, CustomEvent, console,
  * TextEncoder/TextDecoder, structuredClone, atob/btoa, queueMicrotask, timers,
  * AbortController/AbortSignal — the whole WinterTC minimum-common set and the
- * rest of DOM) exists at runtime. The lib reference above pulls the DOM
- * declarations into your compilation so those names type-check here too,
- * regardless of your project's `lib` settings.
+ * rest of DOM) exists at runtime.
+ *
+ * These are the runtime's globals, not this package's to declare. Set
+ * `"lib": ["ES2022", "DOM"]` in your tsconfig, which is what the Culiq
+ * scaffolder generates. A `/// <reference lib="dom" />` here would instead
+ * force the DOM lib into every project that imports these types, overriding
+ * whatever `lib` that project chose — an import should not rewrite the
+ * consumer's global scope.
  */
 
 // ── Shared enums ────────────────────────────────────────────────────────────
