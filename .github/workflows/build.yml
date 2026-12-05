@@ -142,15 +142,33 @@ jobs:
           done
           exit $status
 
+      # Publishing is idempotent: a version that is already on the registry is
+      # the desired end state, so it is skipped rather than retried. Without
+      # this, re-running a tag — or a release whose packages were published
+      # locally first — fails on the first package and never reaches the rest.
       - name: Publish @culiq/sandbox
         working-directory: packages/culiq-sandbox
-        run: pnpm publish --ignore-scripts --access public --tag "${{ steps.meta.outputs.dist_tag }}"
+        run: |
+          name=$(node -p "require('./package.json').name")
+          version=$(node -p "require('./package.json').version")
+          if pnpm view "$name@$version" version >/dev/null 2>&1; then
+            echo "$name@$version is already published — skipping"
+            exit 0
+          fi
+          pnpm publish --ignore-scripts --access public --tag "${{ steps.meta.outputs.dist_tag }}"
 
       # create-culiq's template depends on @culiq/sandbox by name, so the types
       # package must already be resolvable when a scaffolded project installs.
       - name: Publish create-culiq
         working-directory: packages/create-culiq
-        run: pnpm publish --ignore-scripts --access public --tag "${{ steps.meta.outputs.dist_tag }}"
+        run: |
+          name=$(node -p "require('./package.json').name")
+          version=$(node -p "require('./package.json').version")
+          if pnpm view "$name@$version" version >/dev/null 2>&1; then
+            echo "$name@$version is already published — skipping"
+            exit 0
+          fi
+          pnpm publish --ignore-scripts --access public --tag "${{ steps.meta.outputs.dist_tag }}"
 
       # A first release is often a prerelease, which lands on `beta` and leaves
       # `latest` unset. Scaffolded projects ask for `@culiq/sandbox@latest`, so

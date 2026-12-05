@@ -82,6 +82,14 @@ const create = readJson("packages/create-culiq/package.json");
 	// pnpm/setup does not install npm, so the dist-tag step must not call it.
 	check("dist-tag step does not call npm", !/\bnpm (view|dist-tag)\b/.test(allRun));
 
+	// Each publish skips a version that is already on the registry. A tag whose
+	// packages were published locally first must not fail on the first one and
+	// leave the rest unpublished, so every publish step carries the guard.
+	for (const dir of ["packages/culiq-sandbox", "packages/create-culiq"]) {
+		const step = steps.find((s) => s["working-directory"] === dir);
+		check(`${dir}: skips an already-published version`, /pnpm view "\$name@\$version" version/.test(runOf(step)), runOf(step).slice(0, 120));
+	}
+
 	// create-culiq is published today as a 0.0.0 reserved-name placeholder with
 	// no bin, so it resolves as a `latest` while being unusable. A guard that
 	// only checks whether `latest` exists would keep `pnpm create culiq` broken
