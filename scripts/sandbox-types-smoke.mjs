@@ -194,6 +194,22 @@ for (const [method, tool] of toolBridges) {
 {
 	check("declarations do not force a lib into consumers", !/^\s*\/\/\/\s*<reference\s+lib=/m.test(DTS), "a reference lib= overrides the consumer's lib");
 
+	// The package must type-check on its own terms. Without a tsconfig of its
+	// own, these declarations were only ever checked through the root config,
+	// whose DOM lib hid the fact that the package depends on DOM — dropping a
+	// `reference lib` looked harmless because nothing compiled the file alone.
+	const pkgTsconfigPath = "packages/culiq-sandbox/tsconfig.json";
+	check("the types package has its own tsconfig", existsSync(new URL(`../${pkgTsconfigPath}`, import.meta.url)));
+	if (existsSync(new URL(`../${pkgTsconfigPath}`, import.meta.url))) {
+		const own = JSON.parse(readFileSync(new URL(`../${pkgTsconfigPath}`, import.meta.url), "utf8"));
+		const ownLib = own.compilerOptions?.lib ?? [];
+		check("the types package declares the DOM lib it depends on", ownLib.some((l) => /^dom$/i.test(l)), ownLib.join(","));
+		check("the types package includes its declarations", (own.include ?? []).some((p) => p.includes("sandbox.d.ts")), JSON.stringify(own.include));
+
+		const checkScript = String(JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8")).scripts?.check ?? "");
+		check("pnpm check covers the types package", checkScript.includes(pkgTsconfigPath), "otherwise it is never checked alone");
+	}
+
 	// Every project that compiles against these declarations must supply the
 	// DOM lib itself, or `EventTarget` is an unresolved name.
 	const consumers = ["tsconfig.json", "packages/builtin-tools/tsconfig.json", "packages/create-culiq/template/tsconfig.json"];

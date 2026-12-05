@@ -28,7 +28,7 @@
 		"test:create-culiq": "node scripts/create-culiq-smoke.mjs",
 		"test:release": "node scripts/release-invariants-smoke.mjs",
 		"test:i18n": "node scripts/i18n-smoke.mjs",
-		"check": "tsc --noEmit && tsc -p tsconfig.node.json --noEmit && tsc -p scripts/tsconfig.json --noEmit && tsc -p packages/console-shim/tsconfig.json --noEmit && tsc -p packages/sandbox-frame/tsconfig.json --noEmit && tsc -p packages/builtin-tools/tsconfig.json --noEmit && tsc -p packages/create-culiq/tsconfig.json --noEmit",
+		"check": "tsc --noEmit && tsc -p tsconfig.node.json --noEmit && tsc -p scripts/tsconfig.json --noEmit && tsc -p packages/culiq-sandbox/tsconfig.json --noEmit && tsc -p packages/console-shim/tsconfig.json --noEmit && tsc -p packages/sandbox-frame/tsconfig.json --noEmit && tsc -p packages/builtin-tools/tsconfig.json --noEmit && tsc -p packages/create-culiq/tsconfig.json --noEmit",
 		"lint": "oxlint --type-aware --ignore-pattern \"public/**\"",
 		"lint:fix": "oxlint --type-aware --fix"
 	},
