@@ -71,12 +71,16 @@ export function isConsolePortLifecycle(value: unknown): value is ConsolePortLife
 
 /** Validates a message arriving on the private console port. */
 export function isConsolePortMessage(value: unknown): value is ConsolePortMessage {
+	if (typeof value !== "object" || value === null) return false;
+	const msg = value as { magic?: unknown; entry?: unknown };
+	if (msg.magic !== CONSOLE_MAGIC || typeof msg.entry !== "object" || msg.entry === null) return false;
+	const entry = msg.entry as { t?: unknown; level?: unknown; text?: unknown; source?: unknown };
 	return (
-		typeof value === "object" &&
-		value !== null &&
-		(value as { magic?: unknown }).magic === CONSOLE_MAGIC &&
-		typeof (value as { entry?: unknown }).entry === "object" &&
-		(value as { entry?: unknown }).entry !== null
+		typeof entry.t === "number" && Number.isFinite(entry.t) &&
+		typeof entry.level === "string" &&
+		["debug", "log", "info", "warn", "error", "trace"].includes(entry.level) &&
+		typeof entry.text === "string" && entry.text.length <= CONSOLE_TEXT_LIMIT &&
+		(entry.source === undefined || entry.source === "uncaught" || entry.source === "unhandled-rejection")
 	);
 }
 
