@@ -2,6 +2,9 @@ import { callContent } from "@shared/transport/tab-rpc";
 import type { AgentTool } from "../../types";
 import { defineTool } from "../catalog";
 
+/** Upper bound for `waitTimeoutMs`; longer waits rarely tell us anything new. */
+const WAIT_CEILING_MS = 60_000;
+
 export const clickTool: AgentTool = defineTool("click", {
 	parameters: {
 		type: "object",
@@ -74,7 +77,10 @@ export const typeTool: AgentTool = defineTool("type", {
 export async function waitBeforeRead(args: Record<string, unknown>): Promise<string> {
 	const waitFor = typeof args.waitFor === "string" ? args.waitFor : undefined;
 	if (!waitFor) return "";
-	const timeoutMs = typeof args.waitTimeoutMs === "number" ? Math.max(0, Math.floor(args.waitTimeoutMs)) : undefined;
+	const requested = typeof args.waitTimeoutMs === "number" ? Math.max(0, Math.floor(args.waitTimeoutMs)) : undefined;
+	// A wait longer than the ceiling would hold the turn open with no benefit:
+	// the page has long since either rendered or not.
+	const timeoutMs = requested === undefined ? undefined : Math.min(requested, WAIT_CEILING_MS);
 	try {
 		const result = await callContent({
 			method: "wait_for",

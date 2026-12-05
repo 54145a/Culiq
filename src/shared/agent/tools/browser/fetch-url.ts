@@ -102,21 +102,25 @@ export const fetchUrlTool: AgentTool = defineTool("fetch_url", {
 
 		// The tab's load event fires before SPA data arrives, so an explicit
 		// selector wait is the only reliable way to read a client-rendered page.
-		const waited = await waitBeforeRead(args);
-
-		// Delegate content extraction to read_dom tool.
+		// Extraction can throw (a wait that fails, a read that errors), and the
+		// temporary tab must not survive that: closing happens in `finally`, so a
+		// failed fetch does not leave a stray tab behind.
 		const selector = typeof args.selector === "string" ? args.selector : undefined;
-		const contentResult = await readDomTool.execute({ mode, maxChars, selector, tabId: targetTabId }, signal);
-
-		// In standalone mode, switch back to the popup window after reading.
-		if (isStandaloneMode()) {
-			const popupId = getPopupWindowId();
-			if (popupId) await chrome.windows.update(popupId, { focused: true }).catch(() => {});
-		}
-
-		// Close the target tab (not the active tab, which may be the popup window).
-		if (afterLoad === "close" && targetTabId !== undefined) {
-			chrome.tabs.remove(targetTabId).catch(() => {});
+		let waited: string;
+		let contentResult: AgentToolResult;
+		try {
+			waited = await waitBeforeRead(args);
+			contentResult = await readDomTool.execute({ mode, maxChars, selector, tabId: targetTabId }, signal);
+		} finally {
+			// In standalone mode, switch back to the popup window after reading.
+			if (isStandaloneMode()) {
+				const popupId = getPopupWindowId();
+				if (popupId) await chrome.windows.update(popupId, { focused: true }).catch(() => {});
+			}
+			// Close the target tab (not the active tab, which may be the popup window).
+			if (afterLoad === "close" && targetTabId !== undefined) {
+				chrome.tabs.remove(targetTabId).catch(() => {});
+			}
 		}
 
 		// Keep read_dom's metadata header. The landed URL is not always the

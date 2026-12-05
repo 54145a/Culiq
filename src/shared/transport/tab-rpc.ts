@@ -104,6 +104,11 @@ export async function callContent<R extends ContentRequest>(
 ): Promise<ContentResultMap[R["method"]]> {
 	const tab = await getActiveTab();
 	const envelope = { magic: CONTENT_ENVELOPE_MAGIC, request };
+	// A `wait_for` may legitimately block longer than the default deadline. The
+	// content script is still working, so timing out first would abandon a wait
+	// the caller explicitly asked for and report it as a failure.
+	const requestedWait = request.method === "wait_for" ? Number(request.timeoutMs ?? 0) : 0;
+	const deadlineMs = Math.max(RPC_TIMEOUT_MS, Number.isFinite(requestedWait) ? requestedWait + RPC_TIMEOUT_MS : 0);
 
 	const sendPromise = new Promise<ContentResponse>((resolve, reject) => {
 		try {
@@ -125,7 +130,7 @@ export async function callContent<R extends ContentRequest>(
 	});
 
 	const timeout = new Promise<never>((_, reject) =>
-		setTimeout(() => reject(new Error(`Content script did not respond within ${RPC_TIMEOUT_MS / 1000}s`)), RPC_TIMEOUT_MS),
+		setTimeout(() => reject(new Error(`Content script did not respond within ${deadlineMs / 1000}s`)), deadlineMs),
 	);
 
 	try {
