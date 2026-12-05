@@ -64,7 +64,12 @@ Find the artifact for your browser on the [Releases](https://github.com/54145a/C
 
 ##### Firefox
 
-Import the `.xpi` file directly from `about:addons`.
+Release XPIs are unsigned, so Firefox stable will refuse them from `about:addons`. Load one temporarily instead:
+
+1. Open `about:debugging#/runtime/this-firefox`
+2. **Load Temporary Add-on…** → select the `.xpi` file
+
+A temporary add-on disappears when Firefox restarts, and must be loaded again. For a permanent install, build from source and use `about:debugging` the same way, or sign the XPI yourself.
 
 #### 2. Build from source
 

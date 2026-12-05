@@ -61,7 +61,12 @@
 
 ##### Firefox
 
-直接在 `about:addons` 导入 `.xpi` 文件即可安装扩展
+Release 的 xpi 未签名，Firefox 正式版会拒绝从 `about:addons` 安装。请改用临时加载：
+
+1. 打开 `about:debugging#/runtime/this-firefox`
+2. 点击 **临时载入附加组件…** → 选择 `.xpi` 文件
+
+临时附加组件在 Firefox 重启后会消失，需要重新载入。若需永久安装，请从源码构建后同样通过 `about:debugging` 载入，或自行签名 xpi。
 
 #### 2. 从源码构建
 
