@@ -3,12 +3,11 @@ import type { Skill } from "./index";
 
 /**
  * Builtin skills ship with the extension under `public/skills/<name>/`.
- * The `scripts` list must mirror the files in that directory.
  *
  * Currently no builtin skills are bundled; the directory is reserved so a
  * curated set can be added later without changing the loading code.
  */
-const BUILTIN_MANIFEST: Array<{ name: string; scripts: string[] }> = [];
+const BUILTIN_MANIFEST: string[] = [];
 
 const BUILTIN_PREFIX = "skills";
 
@@ -28,22 +27,17 @@ async function fetchText(url: string): Promise<string | null> {
 
 export async function listBuiltinSkills(): Promise<Skill[]> {
 	const out: Skill[] = [];
-	for (const entry of BUILTIN_MANIFEST) {
-		const raw = await fetchText(builtinUrl(entry.name, "SKILL.md"));
+	for (const name of BUILTIN_MANIFEST) {
+		const raw = await fetchText(builtinUrl(name, "SKILL.md"));
 		if (!raw) continue;
 		try {
-			const { name, description } = parseSkillMarkdown(raw);
-			const scripts: Record<string, string> = {};
-			for (const file of entry.scripts) {
-				const src = await fetchText(builtinUrl(entry.name, "scripts", file));
-				if (src !== null) scripts[file] = src;
-			}
+			const parsed = parseSkillMarkdown(raw);
 			out.push({
-				id: `builtin:${name}`,
-				name,
-				description,
+				id: `builtin:${parsed.name}`,
+				name: parsed.name,
+				description: parsed.description,
+				instructions: parsed.body,
 				content: raw,
-				scripts,
 				source: "builtin",
 				enabled: true,
 				createdAt: 0,

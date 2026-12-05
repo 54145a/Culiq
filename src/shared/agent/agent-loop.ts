@@ -1,7 +1,9 @@
 import { estimateTokenCount, sliceByTokens } from "tokenx";
 import { streamSimple } from "../ai";
-import type { AssistantMessage, Message, ToolCallContent, ToolResultMessage, UserMessage } from "../ai/types";
-import type { AgentContext, AgentEventSink, AgentLoopConfig, AgentTool, AgentToolResult } from "./types";
+import { pruneOldImages } from "../ai/history";
+import { estimateImageTokens } from "../ai/image-tokens";
+import type { AssistantMessage, ImageContent, Message, ModelUsage, ToolCallContent, ToolResultContent, ToolResultMessage, UserMessage } from "../ai/types";
+import type { AgentContext, AgentEventSink, AgentLoopConfig, AgentTool, ToolOutput } from "./types";
 import { toolToLlmSpec } from "./types";
 
 function publicToolResult(message: ToolResultMessage): ToolResultMessage {
@@ -13,6 +15,22 @@ function publicToolResult(message: ToolResultMessage): ToolResultMessage {
 
 function publicMessages(messages: Message[]): Message[] {
 	return messages.map((message) => (message.role === "toolResult" ? publicToolResult(message) : message));
+}
+
+/** One emitted output inside a tool's execution window, in emit order. */
+interface OutputRecord {
+	time: number;
+	text: string;
+	images?: ImageContent[];
+}
+
+function projectOutputs(outputs: OutputRecord[]): ToolResultContent[] {
+	const content: ToolResultContent[] = [];
+	for (const out of outputs) {
+		if (out.text) content.push({ type: "text", text: out.text });
+		for (const image of out.images ?? []) content.push(image);
+	}
+	return content;
 }
 
 export async function runAgentLoop(
@@ -30,7 +48,7 @@ export async function runAgentLoop(
 
 	const maxTurns = config.maxTurns;
 	let turnIndex = 0;
-	const cumulative = { inputTokens: 0, outputTokens: 0 };
+	const cumulative = { inputTokens: 0, outputTokens: 0, cacheReadTokens: 0 };
 
 	while (true) {
 		if (signal?.aborted) {
@@ -46,6 +64,19 @@ export async function runAgentLoop(
 
 		const summary = await maybeCompressContext(context, config, signal);
 		if (summary) emit({ type: "context_compressed", summary });
+
+		// Project queued system outputs (tab changes) into the provider stream
+		// before the request: they append to the previous turn's last tool
+		// result. With no toolResult yet the lines stay queued for the next turn,
+		// so the queue is only dropped after the append actually happened.
+		const pendingOutput = config.flushOutput?.();
+		if (pendingOutput) {
+			const last = context.messages[context.messages.length - 1];
+			if (last?.role === "toolResult") {
+				last.content.push({ type: "text", text: pendingOutput.text });
+				pendingOutput.commit();
+			}
+		}
 
 		const assistantMessage = await streamAssistantResponse(context, config, emit, signal, cumulative);
 		context.messages.push(assistantMessage);
@@ -97,7 +128,7 @@ async function streamAssistantResponse(
 	config: AgentLoopConfig,
 	emit: AgentEventSink,
 	signal?: AbortSignal,
-	cumulative?: { inputTokens: number; outputTokens: number },
+	cumulative?: Required<ModelUsage>,
 ): Promise<AssistantMessage> {
 	const tools = context.tools.length > 0 ? context.tools.map(toolToLlmSpec) : undefined;
 
@@ -105,7 +136,7 @@ async function streamAssistantResponse(
 		config.model,
 		{
 			...(context.systemPrompt ? { systemPrompt: context.systemPrompt } : {}),
-			messages: context.messages,
+			messages: pruneOldImages(context.messages),
 			...(tools ? { tools } : {}),
 		},
 		{
@@ -145,11 +176,12 @@ async function streamAssistantResponse(
 			if (cumulative) {
 				cumulative.inputTokens += event.usage.inputTokens;
 				cumulative.outputTokens += event.usage.outputTokens;
+				cumulative.cacheReadTokens += event.usage.cacheReadTokens ?? 0;
 			}
 			emit({
 				type: "message_usage",
 				usage: event.usage,
-				cumulative: cumulative ?? { inputTokens: event.usage.inputTokens, outputTokens: event.usage.outputTokens },
+				cumulative: cumulative ?? { inputTokens: event.usage.inputTokens, outputTokens: event.usage.outputTokens, cacheReadTokens: event.usage.cacheReadTokens ?? 0 },
 			});
 		} else if (event.type === "done" || event.type === "error") {
 			if (!started) emit({ type: "message_start", message: event.message });
@@ -158,6 +190,7 @@ async function streamAssistantResponse(
 			if (event.type === "done" && !usageEmitted && event.message.usage && cumulative) {
 				cumulative.inputTokens += event.message.usage.inputTokens;
 				cumulative.outputTokens += event.message.usage.outputTokens;
+				cumulative.cacheReadTokens += event.message.usage.cacheReadTokens ?? 0;
 				emit({
 					type: "message_usage",
 					usage: event.message.usage,
@@ -199,45 +232,62 @@ async function runToolCall(
 	emit: AgentEventSink,
 	signal?: AbortSignal,
 ): Promise<ToolResultMessage> {
-	emit({
-		type: "tool_execution_start",
-		toolCallId: toolCall.id,
-		toolName: toolCall.name,
-		args: toolCall.arguments,
-	});
+	emit({ type: "tool_execution_start", toolCallId: toolCall.id, toolName: toolCall.name, args: toolCall.arguments });
 
 	const tool = tools.find((t) => t.name === toolCall.name);
-	let result: AgentToolResult;
-	let isError = false;
+	// Everything the model and the UI see is projected from these outputs; the
+	// tool's return value is just a status (plus the legacy content channel).
+	const outputs: OutputRecord[] = [];
+	const emitOutput = (text: string, images?: ImageContent[], isError?: boolean) => {
+		const time = Date.now();
+		outputs.push({ time, text, ...(images ? { images } : {}) });
+		emit({
+			type: "tool_output",
+			toolCallId: toolCall.id,
+			toolName: toolCall.name,
+			time,
+			text,
+			...(images ? { images } : {}),
+			...(isError ? { isError: true } : {}),
+		});
+	};
+	const output: ToolOutput = { text: (text, images) => emitOutput(text, images) };
 
+	let isError = false;
 	if (!tool) {
-		result = { content: [{ type: "text", text: `Tool not found: ${toolCall.name}` }], isError: true };
 		isError = true;
+		emitOutput(`Tool not found: ${toolCall.name}`, undefined, true);
 	} else {
 		try {
-			result = await tool.execute(toolCall.arguments, signal, emit);
+			const result = await tool.execute(toolCall.arguments, signal, output);
 			isError = result.isError === true;
+			// Migration compat: a tool that still returns content instead of
+			// emitting gets its blocks converted one-for-one.
+			if (outputs.length === 0 || result.isError === true) {
+				for (const block of result.content ?? []) {
+					if (block.type === "text") emitOutput(block.text, undefined, result.isError);
+					else emitOutput("", [block], result.isError);
+				}
+			}
 		} catch (err) {
-			result = {
-				content: [{ type: "text", text: err instanceof Error ? err.message : String(err) }],
-				isError: true,
-			};
 			isError = true;
+			emitOutput(err instanceof Error ? err.message : String(err), undefined, true);
 		}
 	}
 
+	const content = projectOutputs(outputs);
 	emit({
 		type: "tool_execution_end",
 		toolCallId: toolCall.id,
 		toolName: toolCall.name,
-		result,
+		result: { content, isError },
 		isError,
 	});
 
 	return {
 		role: "toolResult",
 		toolCallId: toolCall.id,
-		content: result.content,
+		content,
 		...(isError ? { isError: true } : {}),
 	};
 }
@@ -246,7 +296,6 @@ async function runToolCall(
 // Context compression (hybrid: LLM summary of old turns + recent-turn window)
 // ---------------------------------------------------------------------------
 
-const IMAGE_TOKENS = 1000;
 const SUMMARY_MAX_TOKENS = 2048;
 const SUMMARY_INPUT_TOKEN_CAP = 32000;
 const DEFAULT_CONTEXT_WINDOW = 64000;
@@ -275,7 +324,7 @@ function estimateMessagesTokens(messages: Message[]): number {
 			sum +=
 				typeof m.content === "string"
 					? estimateTokenCount(m.content)
-					: m.content.reduce((s, c) => s + (c.type === "text" ? estimateTokenCount(c.text) : IMAGE_TOKENS), 0);
+					: m.content.reduce((s, c) => s + (c.type === "text" ? estimateTokenCount(c.text) : estimateImageTokens(c)), 0);
 		} else if (m.role === "assistant") {
 			for (const c of m.content) {
 				if (c.type === "text") sum += estimateTokenCount(c.text);
@@ -284,7 +333,7 @@ function estimateMessagesTokens(messages: Message[]): number {
 			}
 		} else if (m.role === "toolResult") {
 			for (const c of m.content) {
-				sum += c.type === "text" ? estimateTokenCount(c.text) : IMAGE_TOKENS;
+				sum += c.type === "text" ? estimateTokenCount(c.text) : estimateImageTokens(c);
 			}
 		}
 	}

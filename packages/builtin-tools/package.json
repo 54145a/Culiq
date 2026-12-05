@@ -1,0 +1,14 @@
+{
+	"name": "@culiq/builtin-tools",
+	"version": "1.3.1-beta.1",
+	"private": true,
+	"type": "module",
+	"description": "Culiq's built-in custom tools. Authored with the same shape the create-culiq scaffold produces (culiq-tool.js per directory, typed against @culiq/sandbox); the build copies them into public/custom-tools/ for the extension to sync into OPFS. Never published.",
+	"scripts": {
+		"build": "node build.mjs",
+		"check": "tsc --noEmit"
+	},
+	"devDependencies": {
+		"@types/node": "^26.6.5"
+	}
+}

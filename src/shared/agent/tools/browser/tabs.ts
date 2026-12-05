@@ -1,11 +1,9 @@
 import { getActiveTab, setTargetTab } from "@shared/transport/tab-rpc";
-import { CAPABILITY_INFO } from "@shared/config";
 import type { AgentTool } from "../../types";
 import { waitForTabComplete } from "./wait";
+import { defineTool } from "../catalog";
 
-export const listTabsTool: AgentTool = {
-	name: "list_tabs",
-	description: CAPABILITY_INFO.list_tabs.description,
+export const listTabsTool: AgentTool = defineTool("list_tabs", {
 	parameters: {
 		type: "object",
 		properties: {
@@ -28,11 +26,9 @@ export const listTabsTool: AgentTool = {
 			content: [{ type: "text", text: `open tabs: ${total} (showing ${rows.length})\n\n${rows.join("\n")}` }],
 		};
 	},
-};
+});
 
-export const switchTabTool: AgentTool = {
-	name: "switch_tab",
-	description: CAPABILITY_INFO.switch_tab.description,
+export const switchTabTool: AgentTool = defineTool("switch_tab", {
 	parameters: {
 		type: "object",
 		properties: {
@@ -58,11 +54,9 @@ export const switchTabTool: AgentTool = {
 			],
 		};
 	},
-};
+});
 
-export const reloadTabTool: AgentTool = {
-	name: "reload_tab",
-	description: CAPABILITY_INFO.reload_tab.description,
+export const reloadTabTool: AgentTool = defineTool("reload_tab", {
 	parameters: {
 		type: "object",
 		properties: {
@@ -96,6 +90,6 @@ export const reloadTabTool: AgentTool = {
 			],
 		};
 	},
-};
+});
 
 export const tabsTools: AgentTool[] = [listTabsTool, switchTabTool, reloadTabTool];

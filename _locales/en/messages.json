@@ -1,0 +1,575 @@
+{
+	"action_open": {
+		"message": "Open Culiq"
+	},
+	"action_toggle": {
+		"message": "Toggle Culiq sidebar"
+	},
+	"card_compressed": {
+		"message": "compressed"
+	},
+	"card_context": {
+		"message": "context"
+	},
+	"card_error": {
+		"message": "error"
+	},
+	"card_expand_title": {
+		"message": "Click to expand"
+	},
+	"card_screenshot_alt": {
+		"message": "Screenshot $1"
+	},
+	"card_sent": {
+		"message": "sent"
+	},
+	"card_source_system": {
+		"message": "system"
+	},
+	"card_status_error": {
+		"message": "error"
+	},
+	"card_status_ok": {
+		"message": "ok"
+	},
+	"card_status_running": {
+		"message": "running…"
+	},
+	"card_subtask": {
+		"message": "subtask"
+	},
+	"card_tab_activated": {
+		"message": "Active tab: $1 → $2"
+	},
+	"card_tab_created": {
+		"message": "Tab $1 opened"
+	},
+	"card_tab_removed": {
+		"message": "Tab $1 closed"
+	},
+	"card_tab_url": {
+		"message": "Tab $1 URL: $2 → $3"
+	},
+	"card_subtask_messages_one": {
+		"message": "$1 message"
+	},
+	"card_subtask_messages_other": {
+		"message": "$1 messages"
+	},
+	"chat_context": {
+		"message": "Context"
+	},
+	"chat_context_current": {
+		"message": "Current tab"
+	},
+	"chat_context_none": {
+		"message": "None"
+	},
+	"chat_context_page_screenshot": {
+		"message": "Current page + screenshot"
+	},
+	"chat_context_tabs": {
+		"message": "All tabs"
+	},
+	"chat_export": {
+		"message": "Export"
+	},
+	"chat_export_failed": {
+		"message": "export failed: $1"
+	},
+	"chat_export_title": {
+		"message": "Export this conversation as raw JSON (includes tool results / page content)"
+	},
+	"chat_input_placeholder_ctrl": {
+		"message": "ask the agent…  (Ctrl+Enter to send)"
+	},
+	"chat_input_placeholder_shift": {
+		"message": "ask the agent…  (Shift+Enter for newline)"
+	},
+	"chat_jump_latest": {
+		"message": "↓ Latest"
+	},
+	"chat_jump_latest_title": {
+		"message": "Scroll to the newest output"
+	},
+	"chat_message_count_one": {
+		"message": "$1 message"
+	},
+	"chat_message_count_other": {
+		"message": "$1 messages"
+	},
+	"chat_model": {
+		"message": "Model"
+	},
+	"chat_new": {
+		"message": "+ New"
+	},
+	"chat_new_title": {
+		"message": "Start a fresh conversation"
+	},
+	"chat_no_models": {
+		"message": "No enabled models"
+	},
+	"chat_notice_no_model": {
+		"message": "No model enabled. Enable one in Settings → Models."
+	},
+	"chat_send": {
+		"message": "send"
+	},
+	"chat_skills": {
+		"message": "Skills"
+	},
+	"chat_stop": {
+		"message": "stop"
+	},
+	"chat_thinking": {
+		"message": "Thinking"
+	},
+	"chat_tools": {
+		"message": "Tools"
+	},
+	"ext_description": {
+		"message": "Browser agent — chat to control the active tab"
+	},
+	"msg_cancel": {
+		"message": "cancel"
+	},
+	"msg_count_one": {
+		"message": "$1 msg"
+	},
+	"msg_count_other": {
+		"message": "$1 msgs"
+	},
+	"msg_edit": {
+		"message": "edit"
+	},
+	"msg_edit_title": {
+		"message": "Edit message"
+	},
+	"msg_editing": {
+		"message": "editing"
+	},
+	"reasoning_default": {
+		"message": "Default"
+	},
+	"reasoning_high": {
+		"message": "High"
+	},
+	"reasoning_low": {
+		"message": "Low"
+	},
+	"reasoning_maximum": {
+		"message": "Maximum"
+	},
+	"reasoning_medium": {
+		"message": "Medium"
+	},
+	"reasoning_minimal": {
+		"message": "Minimal"
+	},
+	"reasoning_off": {
+		"message": "Off"
+	},
+	"sessions_busy": {
+		"message": "Generation in progress. Switching is disabled until it finishes."
+	},
+	"sessions_count_one": {
+		"message": "$1 session"
+	},
+	"sessions_count_other": {
+		"message": "$1 sessions"
+	},
+	"sessions_delete_aria": {
+		"message": "Delete session $1"
+	},
+	"sessions_delete_confirm": {
+		"message": "Delete session \"$1\"?\n\nThis cannot be undone."
+	},
+	"sessions_delete_title": {
+		"message": "Delete session"
+	},
+	"sessions_empty": {
+		"message": "Send a message in Chat to start your first session."
+	},
+	"sessions_new": {
+		"message": "+ New session"
+	},
+	"sessions_new_title": {
+		"message": "Start a fresh conversation"
+	},
+	"sessions_none": {
+		"message": "no saved sessions"
+	},
+	"sessions_row_meta": {
+		"message": "$1  ·  $2"
+	},
+	"sessions_stop_first": {
+		"message": "Stop generation first"
+	},
+	"sessions_untitled": {
+		"message": "Untitled"
+	},
+	"settings_add_model": {
+		"message": "Add model"
+	},
+	"settings_add_provider": {
+		"message": "Add provider"
+	},
+	"settings_add_server": {
+		"message": "Add server"
+	},
+	"settings_api_key": {
+		"message": "API key"
+	},
+	"settings_auto_compress": {
+		"message": "Auto-compress context"
+	},
+	"settings_base_url": {
+		"message": "Base URL"
+	},
+	"settings_builtin": {
+		"message": "builtin"
+	},
+	"settings_builtin_tag": {
+		"message": "(builtin)"
+	},
+	"settings_context_group": {
+		"message": "Context management"
+	},
+	"settings_context_hint": {
+		"message": "Summarize old turns when the conversation nears the model's context window. The context window size is set per-model in the Models section."
+	},
+	"settings_context_window": {
+		"message": "Context window"
+	},
+	"settings_context_window_placeholder": {
+		"message": "Default: 64000"
+	},
+	"settings_custom_tools": {
+		"message": "Custom tools"
+	},
+	"settings_custom_tools_hint": {
+		"message": "Executable, typed tools built with @culiq/sandbox. On an npm package page, click \"Load from npm page\" to install it; or import a folder containing culiq-tool.js. These settings control the default state. Use the \"Tools\" button in the chat input to toggle tools per message (does not change these settings)."
+	},
+	"settings_delete": {
+		"message": "Delete"
+	},
+	"settings_delete_model": {
+		"message": "Delete model"
+	},
+	"settings_delete_server": {
+		"message": "Delete server"
+	},
+	"settings_disable": {
+		"message": "disable"
+	},
+	"settings_disable_model": {
+		"message": "Disable model"
+	},
+	"settings_enable": {
+		"message": "enable"
+	},
+	"settings_enable_model": {
+		"message": "Enable model"
+	},
+	"settings_enter_newline": {
+		"message": "enter-newline"
+	},
+	"settings_enter_newline_desc": {
+		"message": "Enter inserts a newline; send with the button or Ctrl/Cmd+Enter"
+	},
+	"settings_err_culiq_tool_missing": {
+		"message": "Folder must contain culiq-tool.js."
+	},
+	"settings_err_dir_picker": {
+		"message": "Directory picker is not supported in this browser."
+	},
+	"settings_err_dup_server": {
+		"message": "A server named \"$1\" already exists."
+	},
+	"settings_err_enter_name_url": {
+		"message": "Enter a name and URL."
+	},
+	"settings_err_meta": {
+		"message": "Failed to extract metadata from $1"
+	},
+	"settings_err_no_active_tab": {
+		"message": "No active tab URL."
+	},
+	"settings_err_not_tool_package": {
+		"message": "culiq-tool.js not found in $1 (is this a Culiq tool package?)"
+	},
+	"settings_err_open_npm": {
+		"message": "Open an npm package page (npmjs.com/package/<name>) first."
+	},
+	"settings_err_skill_md_missing": {
+		"message": "The selected folder has no SKILL.md."
+	},
+	"settings_expand_thinking": {
+		"message": "expand-thinking"
+	},
+	"settings_expand_thinking_desc": {
+		"message": "show agent thinking content expanded by default"
+	},
+	"settings_fetch_failed": {
+		"message": "Fetch failed: $1"
+	},
+	"settings_fetch_models": {
+		"message": "Fetch models"
+	},
+	"settings_fetching_models": {
+		"message": "Fetching models…"
+	},
+	"settings_import_folder": {
+		"message": "Import folder…"
+	},
+	"settings_import_skill": {
+		"message": "Import skill folder…"
+	},
+	"settings_interface": {
+		"message": "Interface"
+	},
+	"settings_keep_turns": {
+		"message": "Keep recent turns verbatim"
+	},
+	"settings_load_npm": {
+		"message": "Load from npm page (current tab)"
+	},
+	"settings_mcp": {
+		"message": "MCP servers"
+	},
+	"settings_mcp_hint": {
+		"message": "Connect to Model Context Protocol servers. Their tools are exposed to the agent as server-tool and toggle per server. Streamable HTTP is the modern transport; SSE is legacy. The URL must include the server's endpoint path (e.g. …/mcp for streamable HTTP, …/sse for SSE) — a bare hostname won't work. Treat MCP servers as untrusted third-party code with external side effects; only enable servers you trust."
+	},
+	"settings_model_name_placeholder": {
+		"message": "model-name"
+	},
+	"settings_models": {
+		"message": "Models"
+	},
+	"settings_models_hint": {
+		"message": "Enabled models appear in the model picker above the chat input. Bulk-fetched models start disabled. Screenshot is off by default — opt in per vision model. Set the context window size for context compression."
+	},
+	"settings_name": {
+		"message": "Name"
+	},
+	"settings_no_mcp": {
+		"message": "No MCP servers configured yet."
+	},
+	"settings_no_skills": {
+		"message": "No skills installed yet."
+	},
+	"settings_no_tools": {
+		"message": "No custom tools installed yet."
+	},
+	"settings_provider": {
+		"message": "Provider"
+	},
+	"settings_provider_type_anthropic": {
+		"message": "Anthropic"
+	},
+	"settings_provider_type_openai": {
+		"message": "OpenAI-compatible"
+	},
+	"settings_providers": {
+		"message": "Providers"
+	},
+	"settings_providers_hint": {
+		"message": "Configure API credentials. Each provider holds a name, type, key, and base URL."
+	},
+	"settings_save": {
+		"message": "Save"
+	},
+	"settings_saved": {
+		"message": "saved"
+	},
+	"settings_skills": {
+		"message": "Skills"
+	},
+	"settings_skills_hint": {
+		"message": "A skill is a reusable prompt (AgentSkills format: a folder with SKILL.md whose frontmatter has name and description). Only SKILL.md is imported; other files are ignored and nothing is executed. Treat third-party skills as untrusted text."
+	},
+	"settings_skills_note": {
+		"message": "Skills are reference-only. For executable, typed, distributable capabilities, use Custom tools (built with @culiq/sandbox, installed from npm or a folder) — see the Custom tools section above."
+	},
+	"settings_status_added": {
+		"message": "added $1"
+	},
+	"settings_status_connected": {
+		"message": "$1: connected ($2), $3 tools"
+	},
+	"settings_status_failed": {
+		"message": "$1: $2"
+	},
+	"settings_status_imported": {
+		"message": "imported $1"
+	},
+	"settings_status_imported_count": {
+		"message": "imported $1 ($2)"
+	},
+	"settings_status_testing": {
+		"message": "testing $1…"
+	},
+	"settings_subagent": {
+		"message": "Sub-agent"
+	},
+	"settings_subagent_hint": {
+		"message": "Optional model for the subtask sub-agent. Leave empty to use the main model."
+	},
+	"settings_subagent_model": {
+		"message": "Sub-agent model"
+	},
+	"settings_test": {
+		"message": "test"
+	},
+	"settings_test_title": {
+		"message": "Test connection"
+	},
+	"settings_transport": {
+		"message": "Transport"
+	},
+	"settings_transport_http": {
+		"message": "Streamable HTTP"
+	},
+	"settings_transport_sse": {
+		"message": "SSE (legacy)"
+	},
+	"settings_trigger_at": {
+		"message": "Trigger at (% of context window)"
+	},
+	"settings_type": {
+		"message": "Type"
+	},
+	"settings_url": {
+		"message": "URL"
+	},
+	"settings_use_main_model": {
+		"message": "Use main model"
+	},
+	"settings_user": {
+		"message": "user"
+	},
+	"shell_popout_label": {
+		"message": "Open in window"
+	},
+	"shell_popout_title": {
+		"message": "Open in separate window"
+	},
+	"shell_popup_busy": {
+		"message": "Culiq is already running in another panel."
+	},
+	"shell_popup_hint": {
+		"message": "Close that panel to continue here."
+	},
+	"shell_tab_chat": {
+		"message": "Chat"
+	},
+	"shell_tab_sessions": {
+		"message": "Sessions"
+	},
+	"shell_tab_settings": {
+		"message": "Settings"
+	},
+	"shell_theme_toggle": {
+		"message": "Switch to $1 theme"
+	},
+	"status_connected": {
+		"message": "connected"
+	},
+	"status_connected_rtt": {
+		"message": "connected · $1ms"
+	},
+	"status_connecting": {
+		"message": "connecting…"
+	},
+	"status_reconnecting": {
+		"message": "reconnecting…"
+	},
+	"theme_dark": {
+		"message": "dark"
+	},
+	"theme_light": {
+		"message": "light"
+	},
+	"thinking_hide": {
+		"message": "hide thinking"
+	},
+	"thinking_show": {
+		"message": "show thinking"
+	},
+	"time_days_ago_one": {
+		"message": "$1 day ago"
+	},
+	"time_days_ago_other": {
+		"message": "$1 days ago"
+	},
+	"time_hours_ago": {
+		"message": "$1 hr ago"
+	},
+	"time_just_now": {
+		"message": "just now"
+	},
+	"time_minutes_ago": {
+		"message": "$1 min ago"
+	},
+	"tool_label_click": {
+		"message": "Click an element on the page."
+	},
+	"tool_label_eval_js": {
+		"message": "Run JavaScript in the page."
+	},
+	"tool_label_fetch_url": {
+		"message": "Open a URL in a new tab and read it."
+	},
+	"tool_label_list_tabs": {
+		"message": "List open tabs."
+	},
+	"tool_label_navigate": {
+		"message": "Open a URL in the current tab or a new one."
+	},
+	"tool_label_noop": {
+		"message": "Echo input back (testing only)."
+	},
+	"tool_label_read_console": {
+		"message": "Read the page's console output."
+	},
+	"tool_label_read_dom": {
+		"message": "Read the page's text and structure."
+	},
+	"tool_label_reload_tab": {
+		"message": "Reload a tab."
+	},
+	"tool_label_sandbox_exec": {
+		"message": "Run JavaScript in a sandbox with batched browser calls."
+	},
+	"tool_label_screenshot": {
+		"message": "Capture the visible viewport as an image (needs a vision model)."
+	},
+	"tool_label_subtask": {
+		"message": "Hand a self-contained task to a sub-agent."
+	},
+	"tool_label_switch_tab": {
+		"message": "Switch to another tab."
+	},
+	"tool_label_type": {
+		"message": "Type into an input or textarea."
+	},
+	"tool_label_use_skill": {
+		"message": "Read a skill's instructions and files."
+	},
+	"usage_cumulative": {
+		"message": "cumulative: $1 in · $2 out"
+	},
+	"usage_cumulative_cached": {
+		"message": "cumulative: $1 in ($2 cached) · $3 out"
+	},
+	"usage_input": {
+		"message": "$1 in"
+	},
+	"usage_input_cached": {
+		"message": "$1 in ($2 cached)"
+	},
+	"usage_output": {
+		"message": "$1 out"
+	}
+}

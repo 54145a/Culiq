@@ -1,6 +1,7 @@
 import { render } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
 import { loadSettings, saveTheme, type ThemePreference } from "@shared/config";
+import { t, uiLocale } from "@shared/i18n";
 import { type BgToPanel, type PanelToBg } from "@shared/transport/protocol";
 import { BgConnection, type ConnectionState } from "./bg-connection";
 import {
@@ -26,6 +27,10 @@ void chrome.windows.getCurrent().then((win) => setPanelWindowId(win?.id));
 
 const isPopupWindow = new URLSearchParams(location.search).get("window") === "1";
 if (isPopupWindow) document.body.dataset.mode = "window";
+
+// The document language drives font selection and hyphenation, so it has to
+// follow the browser UI rather than the `lang` the static HTML ships with.
+document.documentElement.lang = uiLocale();
 
 // Single-panel guard: only one panel (side panel or pop-out window) runs the UI
 // at a time. Each panel writes {id, ts} to session storage and heartbeats it; a
@@ -267,11 +272,11 @@ function App() {
 	const statusText =
 		conn.state === "connected"
 			? conn.rtt !== undefined
-				? `connected · ${conn.rtt}ms`
-				: "connected"
+				? t("status_connected_rtt", [String(conn.rtt)])
+				: t("status_connected")
 			: conn.state === "reconnecting"
-				? "reconnecting…"
-				: "connecting…";
+				? t("status_reconnecting")
+				: t("status_connecting");
 	const statusState = conn.state === "connected" ? "ok" : "pending";
 	const nextTheme = theme === "dark" ? "light" : "dark";
 
@@ -300,8 +305,8 @@ function App() {
 							<button
 								id="popout-toggle"
 								type="button"
-								aria-label="Open in window"
-								title="Open in separate window"
+								aria-label={t("shell_popout_label")}
+								title={t("shell_popout_title")}
 								onClick={onPopout}
 							>
 								⛶
@@ -310,8 +315,8 @@ function App() {
 						<button
 							id="theme-toggle"
 							type="button"
-							aria-label={`Switch to ${nextTheme} theme`}
-							title={`Switch to ${nextTheme} theme`}
+							aria-label={t("shell_theme_toggle", [t(nextTheme === "dark" ? "theme_dark" : "theme_light")])}
+							title={t("shell_theme_toggle", [t(nextTheme === "dark" ? "theme_dark" : "theme_light")])}
 							onClick={toggleTheme}
 						>
 							{theme === "dark" ? "☀" : "☾"}
@@ -328,7 +333,7 @@ function App() {
 							aria-selected={view === name}
 							onClick={() => switchView(name)}
 						>
-							{name === "chat" ? "Chat" : name === "sessions" ? "Sessions" : "Settings"}
+							{t(name === "chat" ? "shell_tab_chat" : name === "sessions" ? "shell_tab_sessions" : "shell_tab_settings")}
 						</button>
 					))}
 				</nav>
@@ -344,8 +349,8 @@ function App() {
 			</section>
 			<section id="view-popup-hint" className="view" data-active="false">
 				<div className="popup-hint">
-					<p>Culiq is already running in another panel.</p>
-					<p className="hint">Close that panel to continue here.</p>
+					<p>{t("shell_popup_busy")}</p>
+					<p className="hint">{t("shell_popup_hint")}</p>
 				</div>
 			</section>
 		</>

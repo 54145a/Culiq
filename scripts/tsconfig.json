@@ -11,8 +11,11 @@
 		"checkJs": true,
 		"allowImportingTsExtensions": true,
 		"noEmit": true,
-		"skipLibCheck": true,
-		"resolveJsonModule": true
+		"resolveJsonModule": true,
+		"paths": {
+			"@shared/*": ["../src/shared/*"],
+			"@culiq/sandbox": ["../packages/culiq-sandbox/sandbox.d.ts"]
+		}
 	},
-	"include": ["./**/*.mjs"]
+	"include": ["./**/*.mjs", "./**/*.js"]
 }

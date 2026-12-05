@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 
 import { mkdirSync, cpSync, readFileSync, writeFileSync } from "node:fs";
-import { resolve, dirname } from "node:path";
+import { resolve, dirname, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
@@ -38,20 +38,30 @@ try {
 
 cpSync(templateDir, target, { recursive: true });
 
-// Replace name in package.json
-const pkgPath = resolve(target, "package.json");
-const pkg = readFileSync(pkgPath, "utf8").replace('"name": "my-tool"', `"name": "${name}"`);
-writeFileSync(pkgPath, pkg);
+// Replace the placeholder name in every template file that carries it. Doing
+// this per file rather than per field keeps the README and package.json in step
+// when the template gains a file.
+for (const file of ["package.json", "culiq-tool.js", "README.md"]) {
+	const path = resolve(target, file);
+	let text;
+	try {
+		text = readFileSync(path, "utf8");
+	} catch {
+		continue;
+	}
+	text = text
+		.replaceAll("my-tool", name)
+		.replaceAll("my_tool", toolName)
+		.replace(/\bname: "my-tool"/g, `name: "${toolName}"`);
+	writeFileSync(path, text);
+}
 
-// Replace name in culiq-tool.js
-const toolPath = resolve(target, "culiq-tool.js");
-const tool = readFileSync(toolPath, "utf8")
-	.replace(/name:\s*"my-tool"/g, `name: "${toolName}"`)
-	.replace(/name:\s*"my_tool"/g, `name: "${toolName}"`);
-writeFileSync(toolPath, tool);
-
+// The directory is created at `target` (e.g. @scope/name), so the printed
+// path must be relative to the cwd the user ran this from — stripping the
+// scope would name a directory that does not exist.
+const createdPath = relative(process.cwd(), target) || ".";
 console.log(`Created ${name}`);
 console.log(`  tool name: ${toolName}`);
-console.log(`  cd ${name}`);
+console.log(`  cd ${createdPath}`);
 console.log(`  pnpm install`);
 console.log(`  pnpm check    # type-check your tool`);

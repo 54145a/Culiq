@@ -1,8 +1,8 @@
-import { getActiveTab, setTargetTab } from "@shared/transport/tab-rpc";
-import { CAPABILITY_INFO } from "@shared/config";
+import { getActiveTab, notifyTabCreated, setTargetTab } from "@shared/transport/tab-rpc";
 import { isStandaloneMode } from "@shared/standalone";
 import type { AgentTool } from "../../types";
 import { waitForTabComplete } from "./wait";
+import { defineTool } from "../catalog";
 
 /** Internal args — standalone mode is detected automatically. */
 interface NavigateArgs {
@@ -11,9 +11,7 @@ interface NavigateArgs {
 	waitForLoad?: boolean;
 }
 
-export const navigateTool: AgentTool = {
-	name: "navigate",
-	description: CAPABILITY_INFO.navigate.description,
+export const navigateTool: AgentTool = defineTool("navigate", {
 	parameters: {
 		type: "object",
 		properties: {
@@ -56,6 +54,7 @@ export const navigateTool: AgentTool = {
 			const created = await chrome.tabs.create({ url, active: shouldFocus });
 			if (created.id === undefined) throw new Error("Failed to create tab.");
 			tabId = created.id;
+			notifyTabCreated(tabId, created.url ?? url);
 		} else {
 			const current = await getActiveTab();
 			const updated = await chrome.tabs.update(current.id as number, { url });
@@ -67,7 +66,7 @@ export const navigateTool: AgentTool = {
 
 		if (waitForLoad) {
 			try {
-				await waitForTabComplete(tabId, signal, url);
+				await waitForTabComplete(tabId, signal);
 			} catch {
 				// A load timeout still leaves a usable page; an aborted turn must stop here.
 				if (signal?.aborted) throw new DOMException("aborted", "AbortError");
@@ -91,4 +90,4 @@ export const navigateTool: AgentTool = {
 			toolCallId: String(tabId),
 		};
 	},
-};
+});

@@ -12,3 +12,8 @@ build-icons.mjs
 ARCHITECTURE.md
 README.bak.md
 .playwright-mcp
+public/console-shim.js
+public/sandbox-frame.js
+/sandbox-frame.html
+public/assets/
+public/custom-tools/

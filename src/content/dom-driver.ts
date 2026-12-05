@@ -8,6 +8,8 @@ import type {
 } from "@shared/transport/content-rpc";
 import Defuddle from "defuddle";
 import { createMarkdownContent } from "defuddle/full";
+import { createSelectorBuilder, resolveTarget } from "./selector";
+import { waitForElement } from "./wait-for";
 
 const HTML_SNIPPET_LIMIT = 240;
 const TEXT_SNIPPET_LIMIT = 200;
@@ -21,20 +23,13 @@ export async function dispatch(request: ContentRequest): Promise<ContentResultMa
 			return type(request);
 		case "read_dom":
 			return readDom(request);
+		case "wait_for":
+			return waitForElement(document, request);
 	}
 }
 
 function click(req: Extract<ContentRequest, { method: "click" }>): ClickResult {
-	const nodes = safeQueryAll(req.selector);
-	if (nodes.length === 0) throw new Error(`No element matches selector: ${req.selector}`);
-	if (nodes.length > 1) {
-		const allMatches = nodes.slice(0, 10).map(summarize);
-		const lines = allMatches.map(
-			(m, i) => `[${i}] <${m.tagName}${m.id ? `#${CSS.escape(m.id)}` : ""}${m.classes.length ? `.${m.classes.map(CSS.escape).join(".")}` : ""}>${m.text ? ` — ${m.text}` : ""}`,
-		);
-		throw new Error(`Selector "${req.selector}" matched ${nodes.length} elements. Use a more specific selector:\n${lines.join("\n")}`);
-	}
-	const el = nodes[0];
+	const { el } = resolveTarget(document, req.selector, { targetText: req.targetText, index: req.index });
 	scrollIntoCenter(el);
 	const target = el as HTMLElement;
 	if (typeof target.click !== "function") {
@@ -45,16 +40,7 @@ function click(req: Extract<ContentRequest, { method: "click" }>): ClickResult {
 }
 
 function type(req: Extract<ContentRequest, { method: "type" }>): TypeResult {
-	const nodes = safeQueryAll(req.selector);
-	if (nodes.length === 0) throw new Error(`No element matches selector: ${req.selector}`);
-	if (nodes.length > 1) {
-		const lines = nodes.slice(0, 10).map((n, i) => {
-			const s = summarize(n);
-			return `[${i}] <${s.tagName}${s.id ? `#${CSS.escape(s.id)}` : ""}${s.classes.length ? `.${s.classes.map(CSS.escape).join(".")}` : ""}>${s.text ? ` — ${s.text}` : ""}`;
-		});
-		throw new Error(`Selector "${req.selector}" matched ${nodes.length} elements. Use a more specific selector:\n${lines.join("\n")}`);
-	}
-	const el = nodes[0];
+	const { el } = resolveTarget(document, req.selector, { targetText: req.targetText, index: req.index });
 	scrollIntoCenter(el);
 
 	let finalValue = "";
@@ -203,19 +189,8 @@ function submitForm(el: HTMLInputElement | HTMLTextAreaElement): boolean {
 	return false;
 }
 
-function cssSelector(el: Element): string {
-	const tag = el.tagName.toLowerCase();
-	if (el.id) return `${tag}#${CSS.escape(el.id)}`;
-	if (el.classList.length > 0) return `${tag}.${Array.from(el.classList).map(CSS.escape).join(".")}`;
-	const parent = el.parentElement;
-	if (!parent) return tag;
-	const siblings = Array.from(parent.children).filter((c) => c.tagName === el.tagName);
-	const idx = siblings.indexOf(el);
-	if (siblings.length === 1) return `${cssSelector(parent)} > ${tag}`;
-	return `${cssSelector(parent)} > ${tag}:nth-of-type(${idx + 1})`;
-}
-
 function outline(root: Element, depth: number): string {
+	const { cssSelector } = createSelectorBuilder(document);
 	const lines: string[] = [];
 	const INTERESTING = new Set([
 		"H1",

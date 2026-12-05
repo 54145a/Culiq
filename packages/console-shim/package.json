@@ -1,0 +1,15 @@
+{
+	"name": "@culiq/console-shim",
+	"version": "1.3.1-beta.1",
+	"private": true,
+	"type": "module",
+	"description": "Page-side console capture shim. Bundled (superjson inlined) into public/console-shim.js for MAIN-world injection — the built file must never import anything at runtime.",
+	"scripts": {
+		"build": "esbuild src/console-shim.ts --bundle --format=iife --minify --target=es2020 --outfile=../../public/console-shim.js",
+		"check": "tsc --noEmit"
+	},
+	"devDependencies": {
+		"esbuild": "^0.25.12",
+		"superjson": "^2.2.7"
+	}
+}

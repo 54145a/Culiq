@@ -2,11 +2,32 @@ import { getSystemPrompt } from "@shared/agent/system-prompt";
 import { runSubagent } from "@shared/agent/subagent";
 import type { AgentEventSink, AgentTool } from "@shared/agent/types";
 import { getTools } from "./tool-registry";
+import { defineTool } from "@shared/agent/tools/catalog";
 
-export const subtaskTool: AgentTool = {
-	name: "subtask",
-	description:
-		"Delegate a simple, well-defined task (e.g. 'find the submit button', 'summarize the page', 'extract all links') to a small sub-agent that runs autonomously using the same browser tools. The sub-agent has up to `maxTurns` turns and returns its final answer. Use for single-purpose tasks where one model roundtrip would suffice but the sub-agent handles multi-step tool usage internally.",
+/**
+ * The model id the current turn runs with, keyed by the turn's AbortSignal —
+ * same pattern as the sandbox per-turn context. Used when no explicit
+ * sub-agent model is configured.
+ */
+const turnModels = new WeakMap<AbortSignal, string>();
+
+export function setSubtaskTurnModel(signal: AbortSignal, modelId: string): void {
+	turnModels.set(signal, modelId);
+}
+
+/**
+ * The main turn's event sink, keyed the same way. The sub-agent's event stream
+ * is forwarded into the main conversation, but tools only see `ToolOutput` —
+ * not the raw event sink — so the sink travels through this registry instead
+ * of the execute() parameter.
+ */
+const turnSinks = new WeakMap<AbortSignal, AgentEventSink>();
+
+export function setSubtaskTurnSink(signal: AbortSignal, emit: AgentEventSink): void {
+	turnSinks.set(signal, emit);
+}
+
+export const subtaskTool: AgentTool = defineTool("subtask", {
 	parameters: {
 		type: "object",
 		properties: {
@@ -24,14 +45,15 @@ export const subtaskTool: AgentTool = {
 		additionalProperties: false,
 	},
 	executionMode: "sequential",
-	async execute(args, signal, emit?: AgentEventSink) {
+	async execute(args, signal) {
 		const task = String(args.task);
 		const maxTurns = typeof args.maxTurns === "number" ? Math.max(1, Math.floor(args.maxTurns)) : 5;
 		const tools = getTools().filter(
 			(tool) => !tool.custom && tool.name !== "subtask" && tool.name !== "sandbox_exec",
 		);
 		const subtaskId = `subtask-${crypto.randomUUID().slice(0, 8)}`;
-		const text = await runSubagent(task, tools, getSystemPrompt({ tools }), signal, maxTurns, subtaskId, emit);
+		const emit = signal ? turnSinks.get(signal) : undefined;
+		const text = await runSubagent(task, tools, getSystemPrompt({}), signal, maxTurns, subtaskId, emit, signal ? turnModels.get(signal) : undefined);
 		return { content: [{ type: "text", text }] };
 	},
-};
+});

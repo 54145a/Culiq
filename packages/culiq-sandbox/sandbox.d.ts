@@ -17,11 +17,24 @@
  *     },
  *   };
  *
- * The sandbox is NOT available at module evaluation time - only inside `execute`.
- * Do not call sandbox methods in the top-level object literal.
+ * The module body is evaluated before `execute` is called, in a scope that has
+ * no `sandbox` binding: a top-level reference to `sandbox` throws a
+ * `ReferenceError`. The module runs again on every invocation, so setup work
+ * belongs inside `execute`, which is also the only place that receives the
+ * agent's input.
  *
  * Sandbox bridge methods return strings (via toolText), not ToolResult objects.
  * Only `sandbox.fetch` returns a SandboxResponse.
+ *
+ * Types, like the runtime, are browser-grade: the sandbox runs in a browser
+ * context, so every standard global (EventTarget, CustomEvent, console,
+ * TextEncoder/TextDecoder, structuredClone, atob/btoa, queueMicrotask, timers,
+ * AbortController/AbortSignal — the whole WinterTC minimum-common set and the
+ * rest of DOM) exists at runtime.
+ *
+ * These are the runtime's globals, not this package's to declare. Set
+ * `"lib": ["ES2022", "DOM"]` in your tsconfig, which is what the Culiq
+ * scaffolder generates.
  */
 
 // ── Shared enums ────────────────────────────────────────────────────────────
@@ -58,7 +71,22 @@ export interface SandboxRequest {
 
 // ── Sandbox interface ───────────────────────────────────────────────────────
 
-export interface CuliqSandbox {
+/**
+ * The sandbox object is a real `EventTarget`, and the sandbox environment
+ * provides every WinterTC minimum-common interface natively (EventTarget,
+ * CustomEvent, TextEncoder/TextDecoder, console, atob/btoa, structuredClone,
+ * queueMicrotask, timers, AbortController/AbortSignal).
+ *
+ * Events dispatched on the sandbox are relayed to the host: the primary use
+ * is emitting extra tool-output entries, which reach the conversation as
+ * their own card each. `output(text)` is the convenience wrapper for that:
+ *
+ *   sandbox.output("done 1/3");
+ *   // identical to:
+ *   sandbox.dispatchEvent(new CustomEvent("output", { detail: "done 1/3" }));
+ */
+export interface CuliqSandbox extends EventTarget {
+	// ── Filesystem (opfs-tools style) ─────────────────────────────────────────
 	// ── Filesystem (opfs-tools style) ─────────────────────────────────────────
 
 	/** Access a file. Returns { text(), remove() }. */
@@ -80,6 +108,13 @@ export interface CuliqSandbox {
 	/** Recursively list all files and directories under a path. */
 	tree(path?: string): Promise<string>;
 
+	/**
+	 * Read a file from OPFS and return it as a data URL (`data:<mime>;base64,...`).
+	 * The result can be passed straight to `fetch()` in the isolated world.
+	 * Returns null when the file does not exist. Do not log it — the URL can be very long.
+	 */
+	dataUrl(path: string, mime: string): Promise<string | null>;
+
 	// ── Fetch (CORS-free via extension context) ─────────────────────────────
 
 	/**
@@ -89,20 +124,20 @@ export interface CuliqSandbox {
 	 */
 	fetch(input: string | SandboxRequest, init?: unknown): Promise<Response>;
 
-	/** Bridge to chrome.tabs.* — returns raw chrome API results. */
+	/** Bridge to chrome.tabs.* / chrome.windows.* — positional mirrors of the real chrome APIs, returning raw results. */
 	chrome: {
 		tabs: {
-			query(args: unknown[]): Promise<unknown[]>;
-			get(args: unknown[]): Promise<unknown>;
-			update(args: unknown[]): Promise<unknown>;
-			create(args: unknown[]): Promise<unknown>;
-			duplicate(args: unknown[]): Promise<unknown>;
-			reload(args: unknown[]): Promise<unknown>;
-			waitForLoad(args: unknown[]): Promise<string>;
+			query(options: Record<string, unknown>): Promise<Array<{ id?: number; url?: string; active?: boolean; title?: string }>>;
+			get(tabId: number): Promise<unknown>;
+			update(tabId: number, props: Record<string, unknown>): Promise<unknown>;
+			create(props: Record<string, unknown>): Promise<unknown>;
+			duplicate(tabId: number): Promise<unknown>;
+			reload(tabId?: number, props?: Record<string, unknown>): Promise<unknown>;
+			waitForLoad(tabId: number, timeoutMs?: number): Promise<string>;
 		};
 		windows: {
-			get(args: unknown[]): Promise<unknown>;
-			update(args: unknown[]): Promise<unknown>;
+			get(windowId: number, options?: Record<string, unknown>): Promise<unknown>;
+			update(windowId: number, props: Record<string, unknown>): Promise<unknown>;
 		};
 	};
 
@@ -122,50 +157,111 @@ export interface CuliqSandbox {
 	 * @param options.mode - Output mode: "markdown" (default), "html", "readable_html", or "outline".
 	 * @param options.selector - CSS selector to limit scope.
 	 * @param options.maxChars - Truncate output.
+	 * @param options.waitFor - CSS selector to wait for before reading, for client-rendered pages whose data arrives after load.
+	 * @param options.waitTimeoutMs - How long to wait for `waitFor`. Default 10000.
 	 */
-	readDom(options?: { mode?: ReadDomMode; selector?: string; maxChars?: number }): Promise<string>;
+	readDom(options?: {
+		mode?: ReadDomMode;
+		selector?: string;
+		maxChars?: number;
+		waitFor?: string;
+		waitTimeoutMs?: number;
+	}): Promise<string>;
 
-	/** Click an element on the active page. */
-	click(options: { selector: string; index?: number }): Promise<string>;
+	/**
+	 * Click an element on the active page.
+	 * @param options.selector - CSS selector.
+	 * @param options.targetText - Pick the match whose visible text contains this string, when the selector matches several elements.
+	 * @param options.index - Pick the Nth match (0-based), when `targetText` is not given.
+	 */
+	click(options: { selector: string; targetText?: string; index?: number }): Promise<string>;
 
-	/** Type text into an input on the active page. */
-	type(options: { selector: string; text: string; submit?: boolean; clear?: boolean }): Promise<string>;
+	/**
+	 * Type text into an input on the active page.
+	 * @param options.text - The text to type.
+	 * @param options.targetText - Pick the match whose visible text contains this string, when the selector matches several elements.
+	 * @param options.index - Pick the Nth match (0-based), when `targetText` is not given.
+	 */
+	type(options: {
+		selector: string;
+		text: string;
+		targetText?: string;
+		index?: number;
+		submit?: boolean;
+		clear?: boolean;
+	}): Promise<string>;
 
 	/** Navigate to a URL. */
 	navigate(options: { url: string; newTab?: boolean; waitForLoad?: boolean }): Promise<string>;
 
-	/** Use a skill. */
-	useSkill(options: { name: string; file?: string; maxChars?: number }): Promise<string>;
+	/** Read a skill's instructions. */
+	useSkill(options: { name: string; maxChars?: number }): Promise<string>;
 
 	/**
 	 * Fetch a URL, load in a tab, and extract content.
 	 * @param options.url - The URL to fetch.
 	 * @param options.mode - Output mode: "markdown" (default), "html", "readable_html", or "outline".
+	 * @param options.newTab - Open in a new tab (default true). Set false to navigate the current tab.
+	 * @param options.afterLoad - "close" for a one-shot read, "open" (default) to keep the tab for follow-up calls.
 	 * @param options.maxChars - Truncate output.
 	 * @param options.selector - CSS selector to limit content scope.
+	 * @param options.waitFor - CSS selector to wait for before extracting, for client-rendered pages.
+	 * @param options.waitTimeoutMs - How long to wait for `waitFor`. Default 10000.
+	 * @param options.probeMime - HEAD-probe the URL and refuse non-textual content types. Default true.
 	 */
-	fetchUrl(options: { url: string; mode?: ReadDomMode; maxChars?: number; selector?: string }): Promise<string>;
+	fetchUrl(options: {
+		url: string;
+		mode?: ReadDomMode;
+		newTab?: boolean;
+		afterLoad?: AfterLoad;
+		maxChars?: number;
+		selector?: string;
+		waitFor?: string;
+		waitTimeoutMs?: number;
+		probeMime?: boolean;
+	}): Promise<string>;
 
 	/** List open tabs. */
 	listTabs(options?: { max?: number }): Promise<string>;
 
+	/**
+	 * Resolve the tab the agent is operating on — the one beside the panel,
+	 * not merely the focused window's active tab. Returns null when no usable
+	 * tab exists. Use its `id` with `evalInTab`: querying for the active tab
+	 * yourself returns Culiq's own popup in pop-out mode.
+	 */
+	activeTab(): Promise<{ id?: number; url?: string; title?: string } | null>;
+
 	/** Switch to a tab. */
 	switchTab(options: { tabId: number }): Promise<string>;
 
-	/** Reload a tab (defaults to the active tab). */
-	reloadTab(options?: { tabId?: number; bypassCache?: boolean }): Promise<string>;
+	/**
+	 * Reload a tab (defaults to the active tab).
+	 * @param options.bypassCache - Force a hard reload that skips the cache.
+	 * @param options.waitForLoad - Wait for the page to finish loading. Default true.
+	 */
+	reloadTab(options?: { tabId?: number; bypassCache?: boolean; waitForLoad?: boolean }): Promise<string>;
 
 	/** Run a subtask. */
 	subtask(options: { task: string }): Promise<string>;
 
 	/** Get sandbox API docs. */
 	docs(options?: { name?: string }): Promise<string>;
+
+	/**
+	 * Emit a piece of tool output. Each emitted piece reaches the conversation
+	 * as its own entry (visible to the user and the model), so a long-running
+	 * tool can report progress or deliver results incrementally instead of one
+	 * big return value.
+	 */
+	output(text: string): void;
 }
 
 /**
  * The definition a custom tool exports. `execute` receives the sandbox as its
  * first argument and the agent-supplied input as its second. It must return a
- * string.
+ * string; to emit extra output entries along the way, dispatch on the sandbox
+ * (see CuliqSandbox).
  */
 export interface ToolDefinition {
 	name: string;

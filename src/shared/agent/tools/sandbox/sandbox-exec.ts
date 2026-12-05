@@ -1,16 +1,18 @@
 import type { AgentEvent, AgentTool } from "../../types";
-import { CAPABILITY_INFO, type Capability } from "@shared/config";
+import type { Capability } from "@shared/config";
 import { BRIDGE_SPEC, isPathEnabled } from "./api";
+import { defineTool } from "../catalog";
 
 const TIMEOUT_MS = 60_000;
-const DEFAULT_MAX_CHARS = 8_000;
 const BRIDGE_HINT_MAX_CHARS = 2_000;
 
 export type SandboxOutcome = { ok: true; value: string } | { ok: false; error: string };
 
 interface PendingCall {
 	resolve: (outcome: SandboxOutcome) => void;
-	timer: number;
+	// ReturnType<typeof setTimeout>, not number: the SW runs in a browser (a
+	// number), but with @types/node loaded the ambient setTimeout is Node's.
+	timer: ReturnType<typeof setTimeout>;
 }
 
 /** Per-turn context for the sandbox, set by the service worker when a turn starts. */
@@ -20,7 +22,10 @@ interface SandboxContext {
 	eventSink?: (event: AgentEvent) => void;
 }
 
-interface SandboxSession {
+/** A sandbox session is an EventTarget: events the sandbox code dispatches on
+ *  its sandbox object are relayed here (see sandbox-frame.js), and listeners
+ *  scope them to the running tool call. */
+interface SandboxSession extends EventTarget {
 	transport: SandboxTransport;
 	nextId: number;
 	pending: Map<number, PendingCall>;
@@ -106,12 +111,20 @@ export function closeSandbox(signal: AbortSignal): void {
 	session.transport.close();
 }
 
+/** Listen for CustomEvents the sandbox code dispatches on its sandbox object. */
+export function addSandboxListener(signal: AbortSignal, type: string, handler: (detail: unknown) => void): () => void {
+	const session = getSession(signal);
+	const listener = (e: Event) => handler((e as CustomEvent).detail);
+	session.addEventListener(type, listener);
+	return () => session.removeEventListener(type, listener);
+}
+
 function getSession(signal: AbortSignal): SandboxSession {
 	let session = sessions.get(signal);
 	if (!session) {
 		const ctx = pendingContext.get(signal);
 		const enabled = ctx?.enabled ?? new Set<Capability>();
-		const created: SandboxSession = {
+		const created: SandboxSession = Object.assign(new EventTarget(), {
 			transport: createSandboxTransport(enabled),
 			nextId: 1,
 			pending: new Map(),
@@ -119,7 +132,7 @@ function getSession(signal: AbortSignal): SandboxSession {
 			enabled,
 			subagent: ctx?.subagent,
 			eventSink: ctx?.eventSink,
-		};
+		});
 		sessions.set(signal, created);
 		signal.addEventListener("abort", () => closeSandbox(signal), { once: true });
 		created.transport.onMessage((data) => onWorkerMessage(created, data));
@@ -132,9 +145,16 @@ function onWorkerMessage(session: SandboxSession, data: unknown): void {
 	const msg = data as
 		| { kind: "eval-result"; id: number; ok: boolean; value?: string; error?: string }
 		| { kind: "bridge"; id: number; path: string; args?: unknown[] }
+		| { kind: "event"; name: string; detail?: unknown }
 		| undefined;
 
 	if (!msg) return;
+
+	if (msg.kind === "event") {
+		// A CustomEvent the sandbox code dispatched on its sandbox object.
+		session.dispatchEvent(new CustomEvent(msg.name, { detail: msg.detail }));
+		return;
+	}
 
 	if (msg.kind === "eval-result") {
 		const pending = session.pending.get(msg.id);
@@ -155,7 +175,7 @@ async function handleBridge(session: SandboxSession, id: number, path: string, a
 	const toolName = `sandbox.${path}`;
 	const sink = session.eventSink;
 	const ctx = { subagent: session.subagent };
-	if (sink) sink({ type: "tool_execution_start", toolCallId, toolName, args: args as unknown as Record<string, unknown> });
+	if (sink) sink({ type: "bridge_execution_start", toolCallId, toolName, args });
 	try {
 		if (!isPathEnabled(path, session.enabled)) {
 			throw new Error(`capability for ${path} is disabled`);
@@ -168,7 +188,7 @@ async function handleBridge(session: SandboxSession, id: number, path: string, a
 			const raw = typeof value === "string" ? value : serialized;
 			const preview = typeof raw === "string" ? raw : JSON.stringify(raw);
 			sink({
-				type: "tool_execution_end",
+				type: "bridge_execution_end",
 				toolCallId,
 				toolName,
 				result: { content: [{ type: "text", text: preview.slice(0, BRIDGE_HINT_MAX_CHARS) }] },
@@ -180,7 +200,7 @@ async function handleBridge(session: SandboxSession, id: number, path: string, a
 		const errorText = err instanceof Error ? (err.stack ?? err.message) : String(err);
 		if (sink) {
 			sink({
-				type: "tool_execution_end",
+				type: "bridge_execution_end",
 				toolCallId,
 				toolName,
 				result: { content: [{ type: "text", text: errorText.slice(0, BRIDGE_HINT_MAX_CHARS) }] },
@@ -223,39 +243,58 @@ export function evaluate(signal: AbortSignal, code: string): Promise<SandboxOutc
 	});
 }
 
-export const sandboxExecTool: AgentTool = {
-	name: "sandbox_exec",
-	description: CAPABILITY_INFO.sandbox_exec.description,
+export const sandboxExecTool: AgentTool = defineTool("sandbox_exec", {
+	// One sandbox session per turn, and its output events are a single stream.
+	// Running two sandbox calls at once would deliver each call's output to
+	// every listener, attributing it to the wrong tool result.
+	executionMode: "sequential",
 	parameters: {
 		type: "object",
 		properties: {
 			code: {
 				type: "string",
 				description:
-					"JavaScript body run in the sandbox. Use `return X` to send back a value. Example: `return await sandbox.dir('skills').children()`.",
+					"JavaScript body run in the sandbox. Deliver results with `sandbox.output(text)` — the code's `return` value is not read. Example: `sandbox.output(await sandbox.dir('skills').children())`.",
 			},
-			maxChars: { type: "number", description: "Truncate the serialized result to this many chars. Default 8000." },
 		},
 		required: ["code"],
 		additionalProperties: false,
 	},
-	async execute(args, signal) {
+	async execute(args, signal, output) {
 		const code = String(args.code);
-		const maxChars = typeof args.maxChars === "number" ? Math.max(100, args.maxChars) : DEFAULT_MAX_CHARS;
 
 		if (!signal) return { content: [{ type: "text", text: "sandbox_exec requires an AbortSignal." }], isError: true };
 
-		const outcome = await evaluate(signal, code);
+		// The code's `return` value is not read: everything it wants to deliver
+		// must go through sandbox.output(text), and those pieces land in this
+		// call's ledger directly. When nothing was emitted, say so explicitly —
+		// "ran silently" is otherwise indistinguishable from a broken result.
+		let pieces = 0;
+		const removeListener = addSandboxListener(signal, "output", (detail) => {
+			pieces += 1;
+			output?.text(typeof detail === "string" ? detail : JSON.stringify(detail));
+		});
+		let outcome: SandboxOutcome;
+		try {
+			outcome = await evaluate(signal, code);
+		} finally {
+			removeListener();
+		}
 		if (!outcome.ok) {
-			return { content: [{ type: "text", text: `error:\n${outcome.error}` }], isError: true };
+			const errorText = `error:\n${outcome.error}`;
+			if (output) {
+				output.text(errorText);
+				return { isError: true };
+			}
+			return { content: [{ type: "text", text: errorText }], isError: true };
 		}
 
-		let value = outcome.value;
-		const truncated = value.length > maxChars;
-		if (truncated) value = `${value.slice(0, maxChars)}\n…[truncated ${value.length - maxChars} more chars]`;
-
-		return {
-			content: [{ type: "text", text: `sandbox${truncated ? " · truncated" : ""}\n${value}` }],
-		};
+		if (pieces > 0) return {};
+		const noOutput = "sandbox: no output (emit results with sandbox.output)";
+		if (output) {
+			output.text(noOutput);
+			return {};
+		}
+		return { content: [{ type: "text", text: noOutput }] };
 	},
-};
+});

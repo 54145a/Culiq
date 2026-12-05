@@ -1,15 +1,13 @@
 import { getActiveTab } from "@shared/transport/tab-rpc";
-import { CAPABILITY_INFO } from "@shared/config";
 import type { AgentTool } from "../../types";
 import type { EvalWorld } from "@culiq/sandbox";
+import { defineTool } from "../catalog";
 
 const EVAL_TIMEOUT_MS = 30_000;
 
 type RunnerOutcome = { ok: true; kind: string; value: string } | { ok: false; error: string };
 
-export const evalJsTool: AgentTool = {
-	name: "eval_js",
-	description: CAPABILITY_INFO.eval_js.description,
+export const evalJsTool: AgentTool = defineTool("eval_js", {
 	parameters: {
 		type: "object",
 		properties: {
@@ -55,8 +53,8 @@ export const evalJsTool: AgentTool = {
 		});
 
 		const results = await Promise.race([exec, timeout]);
-		const first = Array.isArray(results) ? results[0] : undefined;
-		const outcome = (first as { result?: RunnerOutcome } | undefined)?.result;
+		const first: chrome.scripting.InjectionResult<RunnerOutcome> | undefined = Array.isArray(results) ? results[0] : undefined;
+		const outcome = first?.result;
 
 		if (!outcome) {
 			return {
@@ -65,7 +63,7 @@ export const evalJsTool: AgentTool = {
 			};
 		}
 
-		if (!outcome.ok) {
+		if (outcome.ok === false) {
 			return {
 				content: [{ type: "text", text: `world: ${world.toLowerCase()}\nerror:\n${outcome.error}` }],
 				isError: true,
@@ -81,7 +79,7 @@ export const evalJsTool: AgentTool = {
 			content: [{ type: "text", text: `${header}\n${value}` }],
 		};
 	},
-};
+});
 
 async function pageRunner(code: string): Promise<RunnerOutcome> {
 	function safeStringify(value: unknown): string {

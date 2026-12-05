@@ -1,0 +1,575 @@
+{
+	"action_open": {
+		"message": "打开 Culiq"
+	},
+	"action_toggle": {
+		"message": "切换 Culiq 侧边栏"
+	},
+	"card_compressed": {
+		"message": "已压缩"
+	},
+	"card_context": {
+		"message": "上下文"
+	},
+	"card_error": {
+		"message": "错误"
+	},
+	"card_expand_title": {
+		"message": "点击展开"
+	},
+	"card_screenshot_alt": {
+		"message": "截图 $1"
+	},
+	"card_sent": {
+		"message": "已发送"
+	},
+	"card_source_system": {
+		"message": "系统"
+	},
+	"card_status_error": {
+		"message": "失败"
+	},
+	"card_status_ok": {
+		"message": "成功"
+	},
+	"card_status_running": {
+		"message": "执行中…"
+	},
+	"card_subtask": {
+		"message": "子任务"
+	},
+	"card_tab_activated": {
+		"message": "活动标签页：$1 → $2"
+	},
+	"card_tab_created": {
+		"message": "标签页 $1 已打开"
+	},
+	"card_tab_removed": {
+		"message": "标签页 $1 已关闭"
+	},
+	"card_tab_url": {
+		"message": "标签页 $1 URL：$2 → $3"
+	},
+	"card_subtask_messages_one": {
+		"message": "$1 条消息"
+	},
+	"card_subtask_messages_other": {
+		"message": "$1 条消息"
+	},
+	"chat_context": {
+		"message": "上下文"
+	},
+	"chat_context_current": {
+		"message": "当前标签页"
+	},
+	"chat_context_none": {
+		"message": "无"
+	},
+	"chat_context_page_screenshot": {
+		"message": "当前页面 + 截图"
+	},
+	"chat_context_tabs": {
+		"message": "所有标签页"
+	},
+	"chat_export": {
+		"message": "导出"
+	},
+	"chat_export_failed": {
+		"message": "导出失败：$1"
+	},
+	"chat_export_title": {
+		"message": "将本次对话导出为原始 JSON（包含工具结果 / 页面内容）"
+	},
+	"chat_input_placeholder_ctrl": {
+		"message": "向智能体提问…（Ctrl+Enter 发送）"
+	},
+	"chat_input_placeholder_shift": {
+		"message": "向智能体提问…（Shift+Enter 换行）"
+	},
+	"chat_jump_latest": {
+		"message": "↓ 最新"
+	},
+	"chat_jump_latest_title": {
+		"message": "滚动到最新输出"
+	},
+	"chat_message_count_one": {
+		"message": "$1 条消息"
+	},
+	"chat_message_count_other": {
+		"message": "$1 条消息"
+	},
+	"chat_model": {
+		"message": "模型"
+	},
+	"chat_new": {
+		"message": "+ 新建"
+	},
+	"chat_new_title": {
+		"message": "开始一段新对话"
+	},
+	"chat_no_models": {
+		"message": "没有启用的模型"
+	},
+	"chat_notice_no_model": {
+		"message": "没有启用的模型。请在「设置 → 模型」中启用一个。"
+	},
+	"chat_send": {
+		"message": "发送"
+	},
+	"chat_skills": {
+		"message": "技能"
+	},
+	"chat_stop": {
+		"message": "停止"
+	},
+	"chat_thinking": {
+		"message": "思考"
+	},
+	"chat_tools": {
+		"message": "工具"
+	},
+	"ext_description": {
+		"message": "浏览器智能体 —— 用对话操控当前标签页"
+	},
+	"msg_cancel": {
+		"message": "取消"
+	},
+	"msg_count_one": {
+		"message": "$1 条"
+	},
+	"msg_count_other": {
+		"message": "$1 条"
+	},
+	"msg_edit": {
+		"message": "编辑"
+	},
+	"msg_edit_title": {
+		"message": "编辑消息"
+	},
+	"msg_editing": {
+		"message": "编辑中"
+	},
+	"reasoning_default": {
+		"message": "默认"
+	},
+	"reasoning_high": {
+		"message": "高"
+	},
+	"reasoning_low": {
+		"message": "低"
+	},
+	"reasoning_maximum": {
+		"message": "最高"
+	},
+	"reasoning_medium": {
+		"message": "中"
+	},
+	"reasoning_minimal": {
+		"message": "极少"
+	},
+	"reasoning_off": {
+		"message": "关闭"
+	},
+	"sessions_busy": {
+		"message": "正在生成回复。完成前无法切换会话。"
+	},
+	"sessions_count_one": {
+		"message": "$1 个会话"
+	},
+	"sessions_count_other": {
+		"message": "$1 个会话"
+	},
+	"sessions_delete_aria": {
+		"message": "删除会话 $1"
+	},
+	"sessions_delete_confirm": {
+		"message": "删除会话「$1」？\n\n此操作无法撤销。"
+	},
+	"sessions_delete_title": {
+		"message": "删除会话"
+	},
+	"sessions_empty": {
+		"message": "在「对话」中发送一条消息，即可创建第一个会话。"
+	},
+	"sessions_new": {
+		"message": "+ 新建会话"
+	},
+	"sessions_new_title": {
+		"message": "开始一段新对话"
+	},
+	"sessions_none": {
+		"message": "暂无已保存的会话"
+	},
+	"sessions_row_meta": {
+		"message": "$1  ·  $2"
+	},
+	"sessions_stop_first": {
+		"message": "请先停止生成"
+	},
+	"sessions_untitled": {
+		"message": "未命名"
+	},
+	"settings_add_model": {
+		"message": "添加模型"
+	},
+	"settings_add_provider": {
+		"message": "添加服务商"
+	},
+	"settings_add_server": {
+		"message": "添加服务器"
+	},
+	"settings_api_key": {
+		"message": "API 密钥"
+	},
+	"settings_auto_compress": {
+		"message": "自动压缩上下文"
+	},
+	"settings_base_url": {
+		"message": "基础 URL"
+	},
+	"settings_builtin": {
+		"message": "内置"
+	},
+	"settings_builtin_tag": {
+		"message": "（内置）"
+	},
+	"settings_context_group": {
+		"message": "上下文管理"
+	},
+	"settings_context_hint": {
+		"message": "当对话接近模型的上下文窗口时，摘要较早的轮次。上下文窗口大小在「模型」中按模型设置。"
+	},
+	"settings_context_window": {
+		"message": "上下文窗口"
+	},
+	"settings_context_window_placeholder": {
+		"message": "默认：64000"
+	},
+	"settings_custom_tools": {
+		"message": "自定义工具"
+	},
+	"settings_custom_tools_hint": {
+		"message": "用 @culiq/sandbox 构建的可执行、带类型的工具。在 npm 包页面点击「从 npm 页面加载」即可安装；也可以导入包含 culiq-tool.js 的文件夹。这里的设置只决定默认状态。用对话输入框中的「工具」按钮可按消息临时开关（不改变此处设置）。"
+	},
+	"settings_delete": {
+		"message": "删除"
+	},
+	"settings_delete_model": {
+		"message": "删除模型"
+	},
+	"settings_delete_server": {
+		"message": "删除服务器"
+	},
+	"settings_disable": {
+		"message": "禁用"
+	},
+	"settings_disable_model": {
+		"message": "禁用模型"
+	},
+	"settings_enable": {
+		"message": "启用"
+	},
+	"settings_enable_model": {
+		"message": "启用模型"
+	},
+	"settings_enter_newline": {
+		"message": "enter-newline"
+	},
+	"settings_enter_newline_desc": {
+		"message": "Enter 插入换行；用按钮或 Ctrl/Cmd+Enter 发送"
+	},
+	"settings_err_culiq_tool_missing": {
+		"message": "文件夹中必须包含 culiq-tool.js。"
+	},
+	"settings_err_dir_picker": {
+		"message": "此浏览器不支持目录选择器。"
+	},
+	"settings_err_dup_server": {
+		"message": "名为「$1」的服务器已存在。"
+	},
+	"settings_err_enter_name_url": {
+		"message": "请输入名称和 URL。"
+	},
+	"settings_err_meta": {
+		"message": "无法从 $1 提取元数据"
+	},
+	"settings_err_no_active_tab": {
+		"message": "没有活动标签页的 URL。"
+	},
+	"settings_err_not_tool_package": {
+		"message": "$1 中没有找到 culiq-tool.js（这是一个 Culiq 工具包吗？）"
+	},
+	"settings_err_open_npm": {
+		"message": "请先打开一个 npm 包页面（npmjs.com/package/<name>）。"
+	},
+	"settings_err_skill_md_missing": {
+		"message": "所选文件夹中没有 SKILL.md。"
+	},
+	"settings_expand_thinking": {
+		"message": "expand-thinking"
+	},
+	"settings_expand_thinking_desc": {
+		"message": "默认展开显示智能体的思考内容"
+	},
+	"settings_fetch_failed": {
+		"message": "获取失败：$1"
+	},
+	"settings_fetch_models": {
+		"message": "获取模型"
+	},
+	"settings_fetching_models": {
+		"message": "正在获取模型…"
+	},
+	"settings_import_folder": {
+		"message": "导入文件夹…"
+	},
+	"settings_import_skill": {
+		"message": "导入技能文件夹…"
+	},
+	"settings_interface": {
+		"message": "界面"
+	},
+	"settings_keep_turns": {
+		"message": "保留最近轮次原文"
+	},
+	"settings_load_npm": {
+		"message": "从 npm 页面加载（当前标签页）"
+	},
+	"settings_mcp": {
+		"message": "MCP 服务器"
+	},
+	"settings_mcp_hint": {
+		"message": "连接 Model Context Protocol 服务器。它们的工具以 server-tool 的形式提供给智能体，并按服务器分别开关。Streamable HTTP 是较新的传输方式，SSE 属于旧版。URL 必须包含服务器的端点路径（例如 Streamable HTTP 用 …/mcp，SSE 用 …/sse）—— 只写主机名不会生效。请把 MCP 服务器视为不可信的第三方代码，它们可能产生外部副作用；只启用你信任的服务器。"
+	},
+	"settings_model_name_placeholder": {
+		"message": "模型名称"
+	},
+	"settings_models": {
+		"message": "模型"
+	},
+	"settings_models_hint": {
+		"message": "启用的模型会出现在对话输入框上方的模型选择器中。批量获取的模型默认禁用。截图功能默认关闭 —— 请为支持视觉的模型单独开启。设置上下文窗口大小以用于上下文压缩。"
+	},
+	"settings_name": {
+		"message": "名称"
+	},
+	"settings_no_mcp": {
+		"message": "尚未配置 MCP 服务器。"
+	},
+	"settings_no_skills": {
+		"message": "尚未安装任何技能。"
+	},
+	"settings_no_tools": {
+		"message": "尚未安装任何自定义工具。"
+	},
+	"settings_provider": {
+		"message": "服务商"
+	},
+	"settings_provider_type_anthropic": {
+		"message": "Anthropic"
+	},
+	"settings_provider_type_openai": {
+		"message": "OpenAI 兼容"
+	},
+	"settings_providers": {
+		"message": "服务商"
+	},
+	"settings_providers_hint": {
+		"message": "配置 API 凭据。每个服务商包含名称、类型、密钥和基础 URL。"
+	},
+	"settings_save": {
+		"message": "保存"
+	},
+	"settings_saved": {
+		"message": "已保存"
+	},
+	"settings_skills": {
+		"message": "技能"
+	},
+	"settings_skills_hint": {
+		"message": "技能就是一段可复用的提示词（AgentSkills 格式：一个包含 SKILL.md 的文件夹，其 frontmatter 中有 name 和 description）。只导入 SKILL.md，其他文件会被忽略，任何内容都不会被执行。请把第三方技能视为不可信的文本。"
+	},
+	"settings_skills_note": {
+		"message": "技能仅作参考。若需要可执行、带类型、可分发的能力，请使用「自定义工具」（用 @culiq/sandbox 构建，可从 npm 或文件夹安装）—— 见上方的自定义工具部分。"
+	},
+	"settings_status_added": {
+		"message": "已添加 $1"
+	},
+	"settings_status_connected": {
+		"message": "$1：已连接（$2），$3 个工具"
+	},
+	"settings_status_failed": {
+		"message": "$1：$2"
+	},
+	"settings_status_imported": {
+		"message": "已导入 $1"
+	},
+	"settings_status_imported_count": {
+		"message": "已导入 $1（$2）"
+	},
+	"settings_status_testing": {
+		"message": "正在测试 $1…"
+	},
+	"settings_subagent": {
+		"message": "子智能体"
+	},
+	"settings_subagent_hint": {
+		"message": "为 subtask 子智能体指定可选的模型。留空则使用主模型。"
+	},
+	"settings_subagent_model": {
+		"message": "子智能体模型"
+	},
+	"settings_test": {
+		"message": "测试"
+	},
+	"settings_test_title": {
+		"message": "测试连接"
+	},
+	"settings_transport": {
+		"message": "传输方式"
+	},
+	"settings_transport_http": {
+		"message": "Streamable HTTP"
+	},
+	"settings_transport_sse": {
+		"message": "SSE（旧版）"
+	},
+	"settings_trigger_at": {
+		"message": "触发阈值（占上下文窗口的百分比）"
+	},
+	"settings_type": {
+		"message": "类型"
+	},
+	"settings_url": {
+		"message": "URL"
+	},
+	"settings_use_main_model": {
+		"message": "使用主模型"
+	},
+	"settings_user": {
+		"message": "用户"
+	},
+	"shell_popout_label": {
+		"message": "在窗口中打开"
+	},
+	"shell_popout_title": {
+		"message": "在独立窗口中打开"
+	},
+	"shell_popup_busy": {
+		"message": "Culiq 已在另一个面板中运行。"
+	},
+	"shell_popup_hint": {
+		"message": "关闭那个面板即可在此继续使用。"
+	},
+	"shell_tab_chat": {
+		"message": "对话"
+	},
+	"shell_tab_sessions": {
+		"message": "会话"
+	},
+	"shell_tab_settings": {
+		"message": "设置"
+	},
+	"shell_theme_toggle": {
+		"message": "切换到$1主题"
+	},
+	"status_connected": {
+		"message": "已连接"
+	},
+	"status_connected_rtt": {
+		"message": "已连接 · $1ms"
+	},
+	"status_connecting": {
+		"message": "正在连接…"
+	},
+	"status_reconnecting": {
+		"message": "正在重连…"
+	},
+	"theme_dark": {
+		"message": "深色"
+	},
+	"theme_light": {
+		"message": "浅色"
+	},
+	"thinking_hide": {
+		"message": "隐藏思考过程"
+	},
+	"thinking_show": {
+		"message": "显示思考过程"
+	},
+	"time_days_ago_one": {
+		"message": "$1 天前"
+	},
+	"time_days_ago_other": {
+		"message": "$1 天前"
+	},
+	"time_hours_ago": {
+		"message": "$1 小时前"
+	},
+	"time_just_now": {
+		"message": "刚刚"
+	},
+	"time_minutes_ago": {
+		"message": "$1 分钟前"
+	},
+	"tool_label_click": {
+		"message": "点击页面上的元素。"
+	},
+	"tool_label_eval_js": {
+		"message": "在页面中运行 JavaScript。"
+	},
+	"tool_label_fetch_url": {
+		"message": "在新标签页中打开 URL 并读取内容。"
+	},
+	"tool_label_list_tabs": {
+		"message": "列出已打开的标签页。"
+	},
+	"tool_label_navigate": {
+		"message": "在当前标签页或新标签页中打开 URL。"
+	},
+	"tool_label_noop": {
+		"message": "原样返回输入（仅用于测试）。"
+	},
+	"tool_label_read_console": {
+		"message": "读取页面的控制台输出。"
+	},
+	"tool_label_read_dom": {
+		"message": "读取页面的文本和结构。"
+	},
+	"tool_label_reload_tab": {
+		"message": "重新加载标签页。"
+	},
+	"tool_label_sandbox_exec": {
+		"message": "在沙箱中运行 JavaScript，可批量执行浏览器调用。"
+	},
+	"tool_label_screenshot": {
+		"message": "把可见区域截图为图片（需要视觉模型）。"
+	},
+	"tool_label_subtask": {
+		"message": "把独立的任务交给子智能体。"
+	},
+	"tool_label_switch_tab": {
+		"message": "切换到另一个标签页。"
+	},
+	"tool_label_type": {
+		"message": "在输入框或文本域中键入内容。"
+	},
+	"tool_label_use_skill": {
+		"message": "读取技能的说明和文件。"
+	},
+	"usage_cumulative": {
+		"message": "累计：输入 $1 · 输出 $2"
+	},
+	"usage_cumulative_cached": {
+		"message": "累计：输入 $1（$2 命中缓存） · 输出 $3"
+	},
+	"usage_input": {
+		"message": "输入 $1"
+	},
+	"usage_input_cached": {
+		"message": "输入 $1（$2 命中缓存）"
+	},
+	"usage_output": {
+		"message": "输出 $1"
+	}
+}

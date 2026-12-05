@@ -1,9 +1,7 @@
-import { CAPABILITY_INFO } from "@shared/config";
 import type { AgentTool } from "../types";
+import { defineTool } from "./catalog";
 
-export const noopTool: AgentTool = {
-	name: "noop",
-	description: CAPABILITY_INFO.noop.description,
+export const noopTool: AgentTool = defineTool("noop", {
 	parameters: {
 		type: "object",
 		properties: {
@@ -21,4 +19,4 @@ export const noopTool: AgentTool = {
 			content: [{ type: "text", text: `Echo: ${message}` }],
 		};
 	},
-};
+});

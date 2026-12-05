@@ -1,4 +1,3 @@
-// @ts-nocheck
 /**
  * Smoke test for the OPFS wrapper (src/shared/opfs-api.ts) driven through the
  * real humanfs core with an in-memory impl — no browser required.

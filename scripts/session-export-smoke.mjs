@@ -1,4 +1,3 @@
-// @ts-nocheck
 /**
  * Smoke test for the raw session export (src/shared/session-export.ts).
  * Run: node scripts/session-export-smoke.mjs
@@ -21,7 +20,8 @@ const expect = (label, actual, want) => {
 };
 
 // A session covering every block kind the panel writes into Session.messages.
-const fixture = {
+/** @type {import("../src/shared/sessions.ts").Session} */
+const fixture = /** @type {any} */ ({
 	id: "9f1c2b3a-4d5e-6f70-8192-a3b4c5d6e7f8",
 	title: "Hi / 你好 🚀 " + "x".repeat(80),
 	createdAt: 1758550000000,
@@ -44,7 +44,7 @@ const fixture = {
 		},
 		{ role: "toolResult", toolCallId: "call_1", content: [{ type: "text", text: "outline with ``` fence" }] },
 	],
-};
+});
 
 const now = new Date(2026, 8, 22, 12, 31, 12);
 

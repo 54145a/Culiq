@@ -1,4 +1,9 @@
+packages:
+  - packages/*
+minimumReleaseAge: 30
+
 allowBuilds:
   esbuild: true
 patchedDependencies:
+  '@crxjs/vite-plugin': patches/@crxjs__vite-plugin.patch
   '@humanfs/web@0.15.0': patches/@humanfs__web@0.15.0.patch

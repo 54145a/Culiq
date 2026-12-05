@@ -4,7 +4,7 @@ import { extractMetaFromArtifact } from "./parse";
 import { getUserCustomToolArtifact, listUserCustomTools } from "./storage";
 import { write } from "@shared/opfs";
 
-const BUILTIN_MANIFEST = ["bing_search"];
+const BUILTIN_MANIFEST = ["bing_search", "set_file_input"];
 
 export type { CustomToolMeta } from "./types";
 

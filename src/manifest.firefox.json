@@ -1,6 +1,6 @@
 {
 	"action": {
-		"default_title": "Toggle Culiq sidebar",
+		"default_title": "__MSG_action_toggle__",
 		"default_icon": {
 			"16": "icons/icon-16.png",
 			"32": "icons/icon-32.png",
@@ -10,7 +10,7 @@
 	},
 	"sidebar_action": {
 		"default_panel": "src/sidepanel/index.html",
-		"default_title": "Culiq",
+		"default_title": "__MSG_action_toggle__",
 		"default_icon": {
 			"16": "icons/icon-16.png",
 			"32": "icons/icon-32.png",
@@ -22,13 +22,13 @@
 		"scripts": ["src/background/service-worker.ts"],
 		"type": "module"
 	},
-	"permissions": ["scripting", "storage", "activeTab", "tabs", "downloads", "windows"],
+	"permissions": ["scripting", "storage", "activeTab", "tabs", "windows"],
 	"commands": {
 		"_execute_sidebar_action": {
 			"suggested_key": {
 				"default": "Alt+Shift+C"
 			},
-			"description": "Toggle Culiq sidebar"
+			"description": "__MSG_action_toggle__"
 		}
 	},
 	"browser_specific_settings": {

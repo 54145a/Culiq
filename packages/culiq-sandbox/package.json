@@ -1,7 +1,25 @@
 {
 	"name": "@culiq/sandbox",
-	"version": "0.0.0",
+	"version": "1.3.1-beta.1",
 	"description": "Type definitions and authoring contract for Culiq custom tools.",
+	"license": "MIT",
+	"repository": {
+		"type": "git",
+		"url": "git+https://github.com/54145a/Culiq.git",
+		"directory": "packages/culiq-sandbox"
+	},
+	"homepage": "https://github.com/54145a/Culiq#readme",
+	"keywords": [
+		"culiq",
+		"browser-agent",
+		"types",
+		"typescript",
+		"sandbox",
+		"browser-extension"
+	],
+	"files": [
+		"sandbox.d.ts"
+	],
 	"type": "module",
 	"types": "sandbox.d.ts",
 	"exports": {
@@ -9,5 +27,7 @@
 			"types": "./sandbox.d.ts"
 		}
 	},
-	"license": "MIT"
+	"publishConfig": {
+		"access": "public"
+	}
 }

@@ -3,6 +3,7 @@ import {
 	type ContentRequest,
 	type ContentResponse,
 	type ContentResultMap,
+	isContentFailure,
 } from "@shared/transport/content-rpc";
 
 const RPC_TIMEOUT_MS = 15_000;
@@ -14,6 +15,25 @@ export function isProtectedUrl(url: string): boolean {
 
 let panelWindowId: number | undefined;
 let targetTabId: number | undefined;
+
+// Watch hooks, wired by the background's tab watcher. Resolutions report
+// "the agent is now operating on this tab" (watch-set entry); creations
+// report a genuinely new tab (watch-set entry + a `created` output).
+let tabResolvedHook: ((tab: chrome.tabs.Tab) => void) | undefined;
+let tabCreatedHook: ((tabId: number, url?: string) => void) | undefined;
+
+export function setTabResolvedHook(hook: (tab: chrome.tabs.Tab) => void): void {
+	tabResolvedHook = hook;
+}
+
+export function setTabCreatedHook(hook: (tabId: number, url?: string) => void): void {
+	tabCreatedHook = hook;
+}
+
+/** Report a tab created by agent tooling; forwards to the watcher hook. */
+export function notifyTabCreated(tabId: number, url?: string): void {
+	tabCreatedHook?.(tabId, url);
+}
 
 /**
  * Pin the tab the tools operate on (used by `switch_tab` and `navigate`) so that
@@ -47,6 +67,12 @@ export async function getPanelWindowTab(): Promise<chrome.tabs.Tab | undefined> 
  * tab in a normal window. Never throws; getActiveTab() adds the guards.
  */
 export async function findTargetTab(): Promise<chrome.tabs.Tab | undefined> {
+	const tab = await findTargetTabUncaptured();
+	if (tab) tabResolvedHook?.(tab);
+	return tab;
+}
+
+async function findTargetTabUncaptured(): Promise<chrome.tabs.Tab | undefined> {
 	if (targetTabId !== undefined) {
 		const pinned = await chrome.tabs.get(targetTabId).catch(() => undefined);
 		if (pinned?.url && !PROTECTED_URL.test(pinned.url)) return pinned;
@@ -78,6 +104,11 @@ export async function callContent<R extends ContentRequest>(
 ): Promise<ContentResultMap[R["method"]]> {
 	const tab = await getActiveTab();
 	const envelope = { magic: CONTENT_ENVELOPE_MAGIC, request };
+	// A `wait_for` may legitimately block longer than the default deadline. The
+	// content script is still working, so timing out first would abandon a wait
+	// the caller explicitly asked for and report it as a failure.
+	const requestedWait = request.method === "wait_for" ? Number(request.timeoutMs ?? 0) : 0;
+	const deadlineMs = Math.max(RPC_TIMEOUT_MS, Number.isFinite(requestedWait) ? requestedWait + RPC_TIMEOUT_MS : 0);
 
 	const sendPromise = new Promise<ContentResponse>((resolve, reject) => {
 		try {
@@ -99,12 +130,12 @@ export async function callContent<R extends ContentRequest>(
 	});
 
 	const timeout = new Promise<never>((_, reject) =>
-		setTimeout(() => reject(new Error(`Content script did not respond within ${RPC_TIMEOUT_MS / 1000}s`)), RPC_TIMEOUT_MS),
+		setTimeout(() => reject(new Error(`Content script did not respond within ${deadlineMs / 1000}s`)), deadlineMs),
 	);
 
 	try {
 		const response = await Promise.race([sendPromise, timeout]);
-		if (!response.ok) throw new Error(response.error);
+		if (isContentFailure(response)) throw new Error(response.error);
 		return response.result as ContentResultMap[R["method"]];
 	} catch (err) {
 		// If "Receiving end does not exist", inject content script and retry once
@@ -118,7 +149,7 @@ export async function callContent<R extends ContentRequest>(
 				});
 				await new Promise((r) => setTimeout(r, 100));
 			}
-			const retry = await Promise.race([
+			const retry: ContentResponse = await Promise.race([
 				new Promise<ContentResponse>((resolve, reject) => {
 					chrome.tabs.sendMessage(tab.id as number, envelope, (response) => {
 						const lastErr = chrome.runtime.lastError;
@@ -131,7 +162,7 @@ export async function callContent<R extends ContentRequest>(
 					setTimeout(() => reject(new Error("Content script did not respond after injection")), RPC_TIMEOUT_MS),
 				),
 			]);
-			if (!retry.ok) throw new Error(retry.error);
+			if (isContentFailure(retry)) throw new Error(retry.error);
 			return retry.result as ContentResultMap[R["method"]];
 		}
 		throw err;

@@ -1,8 +1,8 @@
-import { CAPABILITY_INFO } from "@shared/config";
 import { isStandaloneMode, getPopupWindowId } from "@shared/standalone";
 import type { AgentTool, AgentToolResult } from "../../types";
 import { navigateTool } from "./navigate";
-import { readDomTool } from "./dom";
+import { readDomTool, waitBeforeRead } from "./dom";
+import { defineTool } from "../catalog";
 
 /** Content types that count as textual (readable) for fetch_url. */
 const TEXTUAL_CONTENT_TYPES = [
@@ -32,28 +32,39 @@ async function probeContentType(url: string, signal?: AbortSignal): Promise<stri
 	}
 }
 
-export const fetchUrlTool: AgentTool = {
-	name: "fetch_url",
-	description: CAPABILITY_INFO.fetch_url.description,
+export const fetchUrlTool: AgentTool = defineTool("fetch_url", {
 	parameters: {
 		type: "object",
 		properties: {
 			url: { type: "string", description: "Absolute http(s) URL to fetch." },
 			mode: { type: "string", enum: ["markdown", "html", "readable_html", "outline"], description: "Output mode: `markdown` (clean Markdown via Defuddle, default), `html` (raw markup), `readable_html` (clean HTML via Defuddle), or `outline` (headings, links, forms with CSS selectors)." },
 			newTab: { type: "boolean", description: "Open in a new tab (default true). Set false to navigate the current tab." },
-			afterLoad: { type: "string", enum: ["close", "open"], description: "Close the tab after reading ('close', one-shot) or leave it open ('open') so follow-up tools can use it. Only applies when newTab is true." },
+			afterLoad: { type: "string", enum: ["close", "open"], description: "Leave the tab open after reading so follow-up tools (read_dom, click, eval_js) can use it. Default: the tab is closed once the content is extracted. Only applies when newTab is true." },
 			maxChars: { type: "number", description: "Truncate the result to this many chars. Default 200000." },
 			selector: { type: "string", description: "CSS selector: extract only that element's subtree instead of the whole page, e.g. '#main' or 'article'." },
+			waitFor: { type: "string", description: "CSS selector to wait for before extracting, for client-rendered pages whose data arrives after load. Returns as soon as it matches, or after `waitTimeoutMs` (default 10s); extraction still runs on timeout and the result says it never appeared." },
+			waitTimeoutMs: { type: "number", description: "How long to wait for `waitFor`. Default 10000." },
 			probeMime: { type: "boolean", description: "HEAD-probe the URL first and refuse non-textual content types. Default true; set false to fetch anyway." },
 		},
 		required: ["url"],
 		additionalProperties: false,
 	},
 	executionMode: "sequential",
-	async execute(args, signal): Promise<AgentToolResult> {
+	async execute(args, signal, output): Promise<AgentToolResult> {
+		// Outputs go through the ToolOutput sink when the loop provides one;
+		// direct callers without a sink (sandbox.fetchUrl) still get the legacy
+		// content return.
+		const finish = (text: string, isError?: boolean): AgentToolResult => {
+			if (output) {
+				output.text(text);
+				return isError ? { isError: true } : {};
+			}
+			return { content: [{ type: "text", text }], ...(isError ? { isError: true } : {}) };
+		};
 		const url = String(args.url);
 		const newTab = args.newTab !== false;
-		const afterLoad = newTab ? (args.afterLoad === "close" ? "close" : "open") : "open";
+		// newTab: false navigates the user's own tab, so it must never be closed.
+		const afterLoad = newTab ? (args.afterLoad === "open" ? "open" : "close") : "open";
 		const mode = (args.mode as "markdown" | "html" | "readable_html" | "outline") ?? "markdown";
 		const maxChars = typeof args.maxChars === "number" ? Math.max(100, Math.floor(args.maxChars)) : 200_000;
 		const probeMime = args.probeMime !== false;
@@ -62,19 +73,16 @@ export const fetchUrlTool: AgentTool = {
 		try {
 			parsed = new URL(url);
 		} catch {
-			return { content: [{ type: "text", text: `Invalid URL: ${url}` }], isError: true };
+			return finish(`Invalid URL: ${url}`, true);
 		}
 		if (!/^https?:$/i.test(parsed.protocol)) {
-			return { content: [{ type: "text", text: `Unsupported URL scheme: ${parsed.protocol} (only http and https are allowed)` }], isError: true };
+			return finish(`Unsupported URL scheme: ${parsed.protocol} (only http and https are allowed)`, true);
 		}
 
 		if (probeMime) {
 			const contentType = await probeContentType(parsed.href, signal);
 			if (contentType && !isTextualContentType(contentType)) {
-				return {
-					content: [{ type: "text", text: `fetch_url: unsupported content type. HEAD reports "${contentType}" — this is a binary file, not a page. Set probeMime: false to load it anyway (it likely won't render as text).` }],
-					isError: true,
-				};
+				return finish(`fetch_url: unsupported content type. HEAD reports "${contentType}" — this is a binary file, not a page. Set probeMime: false to load it anyway (it likely won't render as text).`, true);
 			}
 		}
 
@@ -83,7 +91,7 @@ export const fetchUrlTool: AgentTool = {
 		try {
 			navResult = await navigateTool.execute({ url, newTab, waitForLoad: true }, signal);
 		} catch (err) {
-			return { content: [{ type: "text", text: `Navigation failed: ${err instanceof Error ? err.message : String(err)}` }], isError: true };
+			return finish(`Navigation failed: ${err instanceof Error ? err.message : String(err)}`, true);
 		}
 		if (signal?.aborted) throw new DOMException("aborted", "AbortError");
 
@@ -92,29 +100,46 @@ export const fetchUrlTool: AgentTool = {
 			? Number(navResult.toolCallId)
 			: (await chrome.tabs.query({ url })).at(-1)?.id;
 
-		// Delegate content extraction to read_dom tool.
+		// The tab's load event fires before SPA data arrives, so an explicit
+		// selector wait is the only reliable way to read a client-rendered page.
+		// Extraction can throw (a wait that fails, a read that errors), and the
+		// temporary tab must not survive that: closing happens in `finally`, so a
+		// failed fetch does not leave a stray tab behind.
 		const selector = typeof args.selector === "string" ? args.selector : undefined;
-		const contentResult = await readDomTool.execute({ mode, maxChars, selector, tabId: targetTabId }, signal);
-
-		// In standalone mode, switch back to the popup window after reading.
-		if (isStandaloneMode()) {
-			const popupId = getPopupWindowId();
-			if (popupId) await chrome.windows.update(popupId, { focused: true }).catch(() => {});
+		let waited: string;
+		let contentResult: AgentToolResult;
+		try {
+			waited = await waitBeforeRead(args);
+			contentResult = await readDomTool.execute({ mode, maxChars, selector, tabId: targetTabId }, signal);
+		} finally {
+			// In standalone mode, switch back to the popup window after reading.
+			if (isStandaloneMode()) {
+				const popupId = getPopupWindowId();
+				if (popupId) await chrome.windows.update(popupId, { focused: true }).catch(() => {});
+			}
+			// Close the target tab (not the active tab, which may be the popup window).
+			if (afterLoad === "close" && targetTabId !== undefined) {
+				chrome.tabs.remove(targetTabId).catch(() => {});
+			}
 		}
 
-		// Close the target tab (not the active tab, which may be the popup window).
-		if (afterLoad === "close" && targetTabId !== undefined) {
-			chrome.tabs.remove(targetTabId).catch(() => {});
-		}
-
-		// Return the content, stripping the readDomTool metadata header.
-		const textBlock = contentResult.content[0];
+		// Keep read_dom's metadata header. The landed URL is not always the
+		// requested one (SPA routing, redirects, login walls), and without it the
+		// model cannot tell it is reading a different page than it asked for.
+		const textBlock = contentResult.content?.[0];
 		const raw = textBlock && "text" in textBlock ? textBlock.text : "";
 		const headerEnd = raw.indexOf("\n\n");
+		const header = headerEnd >= 0 ? raw.slice(0, headerEnd) : "";
 		const text = headerEnd >= 0 ? raw.slice(headerEnd + 2) : raw;
-		if (afterLoad === "open") {
-			return { content: [{ type: "text", text: `fetched: ${url}\n\n${text}${targetTabId ? `\ntabId: ${targetTabId}` : ""}` }] };
+
+		const landed = /^url: (.+)$/m.exec(header)?.[1]?.trim();
+		const lines = [`fetched: ${url}`];
+		if (landed && landed !== url) lines.push(`landed: ${landed} — the page redirected or routed elsewhere; this content is from that URL`);
+		for (const line of header.split("\n")) {
+			if (!line || line.startsWith("url:")) continue;
+			lines.push(line);
 		}
-		return { content: [{ type: "text", text: `fetched: ${url}\n\n${text}` }] };
+		if (waited) lines.push(waited);
+		return finish(`${lines.join("\n")}\n\n${text}`);
 	},
-};
+});

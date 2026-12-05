@@ -1,12 +1,13 @@
-import { getActiveTab } from "@shared/transport/tab-rpc";
+import { getActiveTab, notifyTabCreated } from "@shared/transport/tab-rpc";
 import type { Capability } from "@shared/config";
 import { readDomTool, clickTool, typeTool } from "../browser/dom";
 import { navigateTool } from "../browser/navigate";
 import { fetchUrlTool } from "../browser/fetch-url";
 import { useSkillTool } from "../skills/use-skill";
 import { listTabsTool, switchTabTool, reloadTabTool } from "../browser/tabs";
-import { readText, listDirEntries, write, remove, createDir } from "@shared/opfs";
+import { readText, listDirEntries, write, remove, createDir, stat, readBytes, writeBytes } from "@shared/opfs";
 import { optionalOpts, optsOf, requireNumber, requireString } from "./options";
+import { signatureFromParameters } from "./signature";
 
 /**
  * Single source of truth for the sandbox's extension bridge. Each entry
@@ -24,10 +25,16 @@ export interface BridgeSpecEntry {
 	invoke: (args: unknown[], ctx: SandboxCtx) => Promise<unknown>;
 	/** Internal bridge (called via proxy, not directly by agent). Excluded from docs and shims. */
 	internal?: boolean;
+	/** Tool whose JSON-schema `parameters` generate the documented signature. */
+	paramsFrom?: { parameters: Record<string, unknown> };
 }
 
-function bridge(description: string, invoke: BridgeSpecEntry["invoke"]): BridgeSpecEntry {
-	return { description, invoke };
+function bridge(
+	description: string,
+	invoke: BridgeSpecEntry["invoke"],
+	paramsFrom?: BridgeSpecEntry["paramsFrom"],
+): BridgeSpecEntry {
+	return { description, invoke, ...(paramsFrom ? { paramsFrom } : {}) };
 }
 
 function internalBridge(description: string, invoke: BridgeSpecEntry["invoke"]): BridgeSpecEntry {
@@ -61,9 +68,9 @@ export function isPathEnabled(path: string, enabled: Set<Capability>): boolean {
 }
 
 /** Extract text from a native tool result, throwing if the tool reported an error. */
-function toolText(result: { content: Array<{ type: string; text?: string }>; isError?: boolean }): string {
-	if (result.isError) throw new Error(result.content.map((c) => c.text ?? "").join("\n") || "tool error");
-	return result.content.filter((c) => c.type === "text").map((c) => c.text ?? "").join("\n");
+function toolText(result: { content?: Array<{ type: string; text?: string }>; isError?: boolean }): string {
+	if (result.isError) throw new Error((result.content ?? []).map((c) => c.text ?? "").join("\n") || "tool error");
+	return (result.content ?? []).filter((c) => c.type === "text").map((c) => c.text ?? "").join("\n");
 }
 
 export const BRIDGE_SPEC: Record<string, BridgeSpecEntry> = {
@@ -73,7 +80,11 @@ export const BRIDGE_SPEC: Record<string, BridgeSpecEntry> = {
 		get: bridge("Get a tab by id.", ([id]) => chrome.tabs.get(Number(id))),
 		update: bridge("Update a tab, e.g. { active: true } to focus or { url } to navigate.", ([id, props]) =>
 			chrome.tabs.update(Number(id), props as chrome.tabs.UpdateProperties)),
-		create: bridge("Open a new tab (non-destructive).", ([props]) => chrome.tabs.create(props as chrome.tabs.CreateProperties)),
+		create: bridge("Open a new tab (non-destructive).", ([props]) =>
+			chrome.tabs.create(props as chrome.tabs.CreateProperties).then((tab) => {
+				if (tab.id !== undefined) notifyTabCreated(tab.id, tab.url);
+				return tab;
+			})),
 		duplicate: bridge("Duplicate a tab (non-destructive).", ([id]) => chrome.tabs.duplicate(Number(id))),
 		reload: bridge("Reload a tab; defaults to the active tab.", async ([id, props]) => {
 			if (id === undefined) {
@@ -105,43 +116,72 @@ export const BRIDGE_SPEC: Record<string, BridgeSpecEntry> = {
 			const opts = optsOf(args, "evalInAllFrames");
 			return evalInAllFrames(requireNumber(opts, "tabId", "evalInAllFrames"), opts.world === "main" ? "MAIN" : "ISOLATED", requireString(opts, "code", "evalInAllFrames"));
 		}),
-	readDom: bridge("Read the active page's DOM (identical to the read_dom tool). Options: { mode?, selector?, maxChars? }.",
-		(args) => readDomTool.execute(optionalOpts(args, "readDom") as never).then(toolText)),
-	click: bridge("Click an element on the active page (identical to the click tool). Options: { selector, index? }. If multiple elements match, returns an error listing all matches.",
+	readDom: bridge(
+		"Read the active page's DOM (identical to the read_dom tool).",
+		(args) => readDomTool.execute(optionalOpts(args, "readDom") as never).then(toolText),
+		readDomTool,
+	),
+	click: bridge(
+		"Click an element on the active page (identical to the click tool). When the selector matches several elements, pass `targetText` or `index` to pick one; without either it errors and lists the matches.",
 		(args) => {
 			const opts = optsOf(args, "click");
 			return clickTool.execute({ ...opts, selector: requireString(opts, "selector", "click") } as never).then(toolText);
-		}),
-	type: bridge("Type text into an input on the active page (identical to the type tool). Options: { selector, text, submit?, clear? }.",
+		},
+		clickTool,
+	),
+	type: bridge(
+		"Type text into an input on the active page (identical to the type tool). `text` is what gets typed; `targetText`/`index` disambiguate when the selector matches several elements.",
 		(args) => {
 			const opts = optsOf(args, "type");
 			return typeTool.execute({ ...opts, selector: requireString(opts, "selector", "type"), text: requireString(opts, "text", "type") } as never).then(toolText);
-		}),
-	navigate: bridge("Navigate to a URL on the active tab or a new tab (identical to the navigate tool). Options: { url, newTab?, waitForLoad? }.",
+		},
+		typeTool,
+	),
+	navigate: bridge(
+		"Navigate to a URL on the active tab or a new tab (identical to the navigate tool).",
 		(args) => {
 			const opts = optsOf(args, "navigate");
 			return navigateTool.execute({ ...opts, url: requireString(opts, "url", "navigate") } as never).then(toolText);
-		}),
+		},
+		navigateTool,
+	),
 	useSkill: bridge(
-		"Access a skill's index or a file within it (identical to the `use_skill` tool). Options: { name, file?, maxChars? }. Omit `file` for the index, or set `file` (e.g. 'SKILL.md') to read it. `maxChars` truncates file content.",
+		"Read a skill's instructions (identical to the `use_skill` tool).",
 		(args) => {
 			const opts = optsOf(args, "useSkill");
 			return useSkillTool.execute({ ...opts, name: requireString(opts, "name", "useSkill") } as never).then(toolText);
-		}),
+		},
+		useSkillTool,
+	),
 	fetchUrl: bridge(
-		"Fetch a URL, load it in a tab, and extract readable content (identical to the `fetch_url` tool). Options: { url, mode?, maxChars?, selector? }. Returns the extracted text. Default mode is 'markdown'.",
+		"Fetch a URL, load it in a tab, and extract readable content (identical to the `fetch_url` tool).",
 		(args) => {
 			const opts = optsOf(args, "fetchUrl");
 			return fetchUrlTool.execute({ ...opts, url: requireString(opts, "url", "fetchUrl") } as never).then(toolText);
+		},
+		fetchUrlTool,
+	),
+	listTabs: bridge(
+		"List open tabs (id, url, title, active state), excluding internal chrome:// URLs (identical to the `list_tabs` tool).",
+		(args) => listTabsTool.execute(optionalOpts(args, "listTabs") as never).then(toolText),
+		listTabsTool,
+	),
+	activeTab: bridge(
+		"Resolve the tab the agent is operating on — the one beside the panel, not merely the focused window's active tab. Returns { id, url, title } or null. Use its id with `evalInTab` rather than querying for an active tab yourself: in pop-out mode the active tab of the current window is Culiq's own popup.",
+		async () => {
+			const tab = await getActiveTab().catch(() => undefined);
+			return tab ? { id: tab.id, url: tab.url, title: tab.title } : null;
 		}),
-	listTabs: bridge("List open tabs (id, url, title, active state), excluding internal chrome:// URLs (identical to the `list_tabs` tool). Options: { max? }.",
-		(args) => listTabsTool.execute(optionalOpts(args, "listTabs") as never).then(toolText)),
-	switchTab: bridge("Activate a tab by id and focus its window (identical to the `switch_tab` tool). Options: { tabId }.",
+	switchTab: bridge(
+		"Activate a tab by id and focus its window (identical to the `switch_tab` tool).",
 		(args) => {
 			const opts = optsOf(args, "switchTab");
 			return switchTabTool.execute({ ...opts, tabId: requireNumber(opts, "tabId", "switchTab") } as never).then(toolText);
-		}),
-	reloadTab: bridge("Reload a tab (defaults to the active tab); optional `bypassCache` (identical to the `reload_tab` tool). Options: { tabId?, bypassCache? }.",
+		},
+		switchTabTool,
+	),
+	reloadTab: bridge(
+		"Reload a tab (defaults to the active tab); optional `bypassCache` (identical to the `reload_tab` tool).",
 		(args) => {
 			const opts = optionalOpts(args, "reloadTab");
 			const tabId = opts.tabId === undefined ? {} : { tabId: requireNumber(opts, "tabId", "reloadTab") };
@@ -170,7 +210,24 @@ export const BRIDGE_SPEC: Record<string, BridgeSpecEntry> = {
 			async ([path]) => { await remove(String(path)); }),
 		mkdir: bridge("Create a directory in OPFS.",
 			async ([path]) => { await createDir(String(path)); }),
+		stat: bridge("Get file or directory metadata from OPFS: size (bytes), lastModified (ISO string), isFile, isDirectory.",
+			async ([path]) => stat(String(path))),
+		readBytes: bridge("Read a file from OPFS as base64. Use for binary files (images, 3D models, archives). Returns null if the file does not exist.",
+			async ([path]) => {
+				const bytes = await readBytes(String(path));
+				return bytes ? bytesToBase64(bytes) : null;
+			}),
+		writeBytes: bridge("Write base64-encoded bytes to a file in OPFS. Use for binary files.",
+			async ([path, base64]) => {
+				await writeBytes(String(path), base64ToBytes(String(base64)));
+			}),
 	}),
+	dataUrl: bridge("Read a file from OPFS and return it as a data URL (data:<mime>;base64,...). The agent can fetch() this URL directly in the isolated world. Use for binary files. Do NOT print the URL directly — it can be very long.",
+		async ([path, mime]) => {
+			const bytes = await readBytes(String(path));
+			if (!bytes) return null;
+			return `data:${String(mime)};base64,${bytesToBase64(bytes)}`;
+		}),
 	tree: bridge("Recursively list all files and directories under a path, returning a formatted tree string.",
 		async ([path]) => {
 			const p = String(path || "");
@@ -195,7 +252,7 @@ export const BRIDGE_SPEC: Record<string, BridgeSpecEntry> = {
 			return lines.join("\n") || "(empty)";
 		}),
 	// ── Fetch (bridge to extension context, CORS-free) ──────────────────────
-	fetch: bridge("Fetch a URL with CORS-free access (uses extension context). Returns a Response-like object. Call .text(), .json(), or .arrayBuffer() to read the body.",
+	fetch: bridge("Fetch a URL with CORS-free access (uses extension context). Returns a Response-like object with .ok and .status — always check .ok before reading the body. .text() reads text, .json() reads JSON (throws on non-JSON bodies), .arrayBuffer() reads binary (64MiB bridge limit; avoid for large files), .save(path) writes the body to OPFS (no size limit — use for large binary, then set_file_input to upload).",
 		async ([input, init]) => {
 			const res = await fetch(String(input), init as RequestInit);
 			const headers: Record<string, string> = {};
@@ -217,17 +274,46 @@ export const BRIDGE_SPEC: Record<string, BridgeSpecEntry> = {
 		responseStore.delete(Number(id));
 		return await res.json();
 	}),
-	"response.arrayBuffer": internalBridge("Read the response body as an ArrayBuffer.", async ([id]) => {
+	"response.arrayBuffer": internalBridge("Read the response body as an ArrayBuffer. For large binary, use .save(path) instead (no size limit).", async ([id]) => {
 		const res = responseStore.get(Number(id));
 		if (!res) throw new Error("Response not found (may have been consumed).");
 		responseStore.delete(Number(id));
 		const buf = await res.arrayBuffer();
 		return Array.from(new Uint8Array(buf));
 	}),
+	"response.save": internalBridge("Save the response body to a file in OPFS. Use for binary content (images, 3D models, archives) — no size limit, the body never crosses the bridge. Returns { path, size }.", async ([id, path]) => {
+		const res = responseStore.get(Number(id));
+		if (!res) throw new Error("Response not found (may have been consumed).");
+		responseStore.delete(Number(id));
+		const buf = await res.arrayBuffer();
+		const p = String(path);
+		await writeBytes(p, new Uint8Array(buf));
+		return { path: p, size: buf.byteLength };
+	}),
 };
 
 /** Store for response objects created by the fetch bridge. */
 const responseStore = new Map<number, Response>();
+
+/** Encode bytes as base64 so they survive the JSON-serialized bridge. */
+function bytesToBase64(bytes: Uint8Array): string {
+	let binary = "";
+	const chunk = 0x8000;
+	for (let i = 0; i < bytes.length; i += chunk) {
+		binary += String.fromCharCode(...bytes.subarray(i, i + chunk));
+	}
+	return btoa(binary);
+}
+
+/** Decode base64 back to bytes. */
+function base64ToBytes(base64: string): Uint8Array {
+	const binary = atob(base64);
+	const bytes = new Uint8Array(binary.length);
+	for (let i = 0; i < binary.length; i++) {
+		bytes[i] = binary.charCodeAt(i);
+	}
+	return bytes;
+}
 
 /** Namespace → method names, derived from the spec. */
 function namespaceMap(): Map<string, string[]> {
@@ -282,37 +368,40 @@ export function generateSandboxShims(): string {
 }
 
 /**
- * Real signatures of the top-level helpers, mirroring
- * `packages/culiq-sandbox/sandbox.d.ts`. Namespace members keep positional
- * arguments (they mirror the chrome.* APIs), so they stay generic.
+ * Signatures for helpers that are not thin wrappers over an AgentTool, so there
+ * is no JSON schema to derive them from. Anything backed by a tool gets its
+ * signature generated from that tool's `parameters` instead — see
+ * `signatureFromParameters` — so adding a parameter cannot leave the docs stale.
  */
-const TOP_LEVEL_SIGNATURES: Record<string, string> = {
+const MANUAL_SIGNATURES: Record<string, string> = {
 	tree: "tree(path?: string): Promise<string>",
+	dataUrl: "dataUrl(path: string, mime: string): Promise<string | null>",
 	fetch: "fetch(input: string, init?: unknown): Promise<SandboxResponse>",
 	evalInTab: 'evalInTab(options: { tabId: number; world?: "isolated" | "main"; code: string }): Promise<string>',
 	evalInAllFrames: 'evalInAllFrames(options: { tabId: number; world?: "isolated" | "main"; code: string }): Promise<string>',
-	readDom: "readDom(options?: { mode?: ReadDomMode; selector?: string; maxChars?: number }): Promise<string>",
-	click: "click(options: { selector: string; index?: number }): Promise<string>",
-	type: "type(options: { selector: string; text: string; submit?: boolean; clear?: boolean }): Promise<string>",
-	navigate: "navigate(options: { url: string; newTab?: boolean; waitForLoad?: boolean }): Promise<string>",
-	useSkill: "useSkill(options: { name: string; file?: string; maxChars?: number }): Promise<string>",
-	fetchUrl: "fetchUrl(options: { url: string; mode?: ReadDomMode; maxChars?: number; selector?: string }): Promise<string>",
-	listTabs: "listTabs(options?: { max?: number }): Promise<string>",
-	switchTab: "switchTab(options: { tabId: number }): Promise<string>",
-	reloadTab: "reloadTab(options?: { tabId?: number; bypassCache?: boolean }): Promise<string>",
 	subtask: "subtask(options: { task: string }): Promise<string>",
 	docs: "docs(options?: { name?: string }): Promise<string>",
+	activeTab: "activeTab(): Promise<{ id?: number; url?: string; title?: string } | null>",
 };
+
+/** Signature for a top-level bridge: derived from its tool when it has one. */
+function topLevelSignature(path: string): string {
+	const entry = BRIDGE_SPEC[path];
+	if (entry?.paramsFrom) return signatureFromParameters(path, entry.paramsFrom.parameters);
+	return MANUAL_SIGNATURES[path] ?? `${path}(...args: unknown[]): Promise<unknown>`;
+}
 
 /** Compact .d.ts appended to the system prompt when the sandbox is enabled. */
 export function generateSandboxDts(): string {
 	const out: string[] = [
-		"interface SandboxResponse { status: number; ok: boolean; headers: Record<string, string>; text(): Promise<string>; json(): Promise<unknown>; arrayBuffer(): Promise<ArrayBuffer>; }",
+		"interface SandboxResponse { status: number; ok: boolean; headers: Record<string, string>; text(): Promise<string>; json(): Promise<unknown>; arrayBuffer(): Promise<ArrayBuffer>; save(path: string): Promise<{ path: string; size: number }>; }",
 		'type ReadDomMode = "markdown" | "html" | "readable_html" | "outline";',
 		"declare const sandbox: {",
 		"  file(path: string): { text(): Promise<string>; remove(): Promise<void> };",
 		"  dir(path: string): { children(): Promise<Array<{ name: string; kind: string }>>; create(): Promise<void>; remove(): Promise<void> };",
 		"  write(path: string, content: string): Promise<void>;",
+		"  // Emit a piece of tool output. Each piece becomes its own conversation entry.",
+		"  output(text: string): void;",
 		"  chrome: {",
 	];
 	for (const [ns, methods] of namespaceMap()) {
@@ -328,7 +417,7 @@ export function generateSandboxDts(): string {
 	for (const path of Object.keys(BRIDGE_SPEC)) {
 		if (path.includes(".")) continue;
 		out.push(`  // ${BRIDGE_SPEC[path].description}`);
-		out.push(`  ${TOP_LEVEL_SIGNATURES[path] ?? `${path}(...args: unknown[]): Promise<unknown>`}`);
+		out.push(`  ${topLevelSignature(path)}`);
 	}
 	out.push("};");
 	return out.join("\n");
@@ -355,9 +444,8 @@ export function sandboxDocs(name: string): string {
 		return out.join("\n");
 	}
 
-	const signature = TOP_LEVEL_SIGNATURES[name];
-	if (signature && BRIDGE_SPEC[name]) {
-		return `// ${BRIDGE_SPEC[name].description}\n${signature};`;
+	if (BRIDGE_SPEC[name]) {
+		return `// ${BRIDGE_SPEC[name].description}\n${topLevelSignature(name)};`;
 	}
 
 	return `Unknown API: ${name}. Available: ${Object.keys(BRIDGE_SPEC).join(", ")}`;
