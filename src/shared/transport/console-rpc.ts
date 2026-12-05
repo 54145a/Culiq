@@ -69,6 +69,28 @@ export function isConsolePortLifecycle(value: unknown): value is ConsolePortLife
 	return msg.ready === true || msg.closed === true;
 }
 
+const CONSOLE_LEVELS: readonly ConsoleLevel[] = ["debug", "log", "info", "warn", "error", "trace"];
+const CONSOLE_SOURCES = ["uncaught", "unhandled-rejection"] as const;
+
+/**
+ * Validates a `console_entry` runtime message. The shim is injected into
+ * arbitrary pages, so anything arriving on this channel is attacker-controlled:
+ * an unchecked cast would let a page write arbitrary records into the persisted
+ * buffer, which is later replayed to the model as page console output.
+ */
+export function isConsoleEntryMessage(value: unknown): value is ConsoleRuntimeMessage {
+	if (typeof value !== "object" || value === null) return false;
+	const msg = value as { type?: unknown; entry?: unknown };
+	if (msg.type !== "console_entry") return false;
+	const entry = msg.entry as { t?: unknown; level?: unknown; text?: unknown; source?: unknown } | null;
+	if (typeof entry !== "object" || entry === null) return false;
+	if (typeof entry.t !== "number" || !Number.isFinite(entry.t)) return false;
+	if (typeof entry.text !== "string" || entry.text.length > CONSOLE_TEXT_LIMIT) return false;
+	if (!CONSOLE_LEVELS.includes(entry.level as ConsoleLevel)) return false;
+	if (entry.source !== undefined && !CONSOLE_SOURCES.includes(entry.source as (typeof CONSOLE_SOURCES)[number])) return false;
+	return true;
+}
+
 /** Validates a message arriving on the private console port. */
 export function isConsolePortMessage(value: unknown): value is ConsolePortMessage {
 	if (typeof value !== "object" || value === null) return false;

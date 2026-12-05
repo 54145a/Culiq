@@ -16,8 +16,8 @@ import { type BgToPanel, PANEL_PORT, type PanelToBg } from "@shared/transport/pr
 import { getTools } from "./tool-registry";
 import { setSubtaskTurnModel, setSubtaskTurnSink } from "./subtask";
 import { flushConsoleBuffer, recordConsoleMessage } from "./console-buffer";
+import { isConsoleEntryMessage } from "@shared/transport/console-rpc";
 import { registerConsoleShim } from "./console-inject";
-import type { ConsoleRuntimeMessage } from "@shared/transport/console-rpc";
 
 chrome.runtime.onSuspend.addListener(flushConsoleBuffer);
 void registerConsoleShim().catch((err) => console.warn("[culiq] console shim registration failed:", err));
@@ -40,8 +40,10 @@ void syncBuiltinTools()
 // The settings UI asks the SW to re-scan OPFS after a tool is installed/removed.
 chrome.runtime.onMessage.addListener((msg: { type?: string }, sender) => {
 	if (msg?.type === "reload_custom_tools") void refreshCustomTools();
-	if (msg?.type === "console_entry" && sender.tab?.id !== undefined) {
-		void recordConsoleMessage(msg as unknown as ConsoleRuntimeMessage, sender.tab.id);
+	// The shim runs in arbitrary pages, so this channel is untrusted: validate
+	// before it reaches the persisted buffer.
+	if (isConsoleEntryMessage(msg) && sender.tab?.id !== undefined) {
+		void recordConsoleMessage(msg, sender.tab.id);
 	}
 });
 
@@ -268,7 +270,10 @@ async function handleChat(msg: Extract<PanelToBg, { type: "chat_send" }>, send: 
 					contextManagement: settings.contextManagement,
 					contextWindow: model.contextWindow,
 					sessionId: msg.sessionId,
-					flushOutput: () => tabWatch.drainPending(),
+					flushOutput: () => {
+						const text = tabWatch.peekPending();
+						return text === undefined ? undefined : { text, commit: () => tabWatch.drainPending() };
+					},
 					...(msg.reasoning ? { reasoning: msg.reasoning as "none" | "minimal" | "low" | "medium" | "high" | "xhigh" } : model.reasoning ? { reasoning: model.reasoning } : {}),
 				},
 				(event) => send({ type: "agent_event", turnId, event }),

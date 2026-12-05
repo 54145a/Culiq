@@ -9,6 +9,21 @@ import {
 const STORE_KEY = "culiq.console.buffer.v1";
 /** session.storage quota is 10MB; 500 entries * ~2KB text ≈ 1MB per busy tab. */
 const TAB_LIMIT = 20;
+/**
+ * A tab count alone does not bound the total: 20 tabs x 500 entries x 2,000
+ * chars is ~20M characters before JSON overhead, which overruns the 10MB quota
+ * and makes `scheduleFlush` swallow the write, so captured logs stop surviving a
+ * restart. Keep a global character budget well under the quota and evict the
+ * least recently active tabs until it fits.
+ */
+const TOTAL_CHARS_LIMIT = 2_000_000;
+
+/** Rough persisted size of a tab's entries; the text dominates the record. */
+function tabWeight(entries: ConsoleEntry[]): number {
+	let total = 0;
+	for (const entry of entries) total += (entry.text?.length ?? 0) + 200;
+	return total;
+}
 
 type Buffer = Record<string, ConsoleEntry[]>;
 
@@ -34,11 +49,19 @@ function scheduleFlush(): void {
 }
 
 function trimTabs(buffer: Buffer): void {
-	const ids = Object.keys(buffer);
-	if (ids.length <= TAB_LIMIT) return;
 	// Drop the tabs whose newest entry is the oldest — least recently active.
-	ids.sort((a, b) => (buffer[b].at(-1)?.t ?? 0) - (buffer[a].at(-1)?.t ?? 0));
+	const ids = Object.keys(buffer).sort((a, b) => (buffer[b].at(-1)?.t ?? 0) - (buffer[a].at(-1)?.t ?? 0));
 	for (const id of ids.slice(TAB_LIMIT)) delete buffer[id];
+
+	const kept = Object.keys(buffer).sort((a, b) => (buffer[b].at(-1)?.t ?? 0) - (buffer[a].at(-1)?.t ?? 0));
+	let total = kept.reduce((sum, id) => sum + tabWeight(buffer[id]), 0);
+	// Evict whole tabs, oldest first, until the total fits. Trimming entries
+	// instead would leave a tab's buffer looking complete while missing its
+	// earliest lines.
+	for (let i = kept.length - 1; i >= 0 && total > TOTAL_CHARS_LIMIT; i--) {
+		total -= tabWeight(buffer[kept[i]]);
+		delete buffer[kept[i]];
+	}
 }
 
 export async function recordConsoleMessage(msg: ConsoleRuntimeMessage, tabId: number): Promise<void> {
