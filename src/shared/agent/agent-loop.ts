@@ -259,10 +259,10 @@ async function runToolCall(
 			isError = result.isError === true;
 			// Migration compat: a tool that still returns content instead of
 			// emitting gets its blocks converted one-for-one.
-			if (outputs.length === 0) {
+			if (outputs.length === 0 || result.isError === true) {
 				for (const block of result.content ?? []) {
-					if (block.type === "text") emitOutput(block.text);
-					else emitOutput("", [block]);
+					if (block.type === "text") emitOutput(block.text, undefined, result.isError);
+					else emitOutput("", [block], result.isError);
 				}
 			}
 		} catch (err) {
