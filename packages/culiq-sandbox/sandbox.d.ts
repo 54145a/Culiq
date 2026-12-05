@@ -17,8 +17,11 @@
  *     },
  *   };
  *
- * The sandbox is NOT available at module evaluation time - only inside `execute`.
- * Do not call sandbox methods in the top-level object literal.
+ * The whole module is evaluated inside a function that receives `sandbox` as
+ * its parameter, so top-level code can already reach it. Keep calls inside
+ * `execute` anyway: the module body runs again on every invocation, so work at
+ * the top level is repeated each time, and only `execute` receives the agent's
+ * input.
  *
  * Sandbox bridge methods return strings (via toolText), not ToolResult objects.
  * Only `sandbox.fetch` returns a SandboxResponse.
@@ -31,10 +34,7 @@
  *
  * These are the runtime's globals, not this package's to declare. Set
  * `"lib": ["ES2022", "DOM"]` in your tsconfig, which is what the Culiq
- * scaffolder generates. A `/// <reference lib="dom" />` here would instead
- * force the DOM lib into every project that imports these types, overriding
- * whatever `lib` that project chose — an import should not rewrite the
- * consumer's global scope.
+ * scaffolder generates.
  */
 
 // ── Shared enums ────────────────────────────────────────────────────────────
