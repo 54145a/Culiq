@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 
 import { mkdirSync, cpSync, readFileSync, writeFileSync } from "node:fs";
-import { resolve, dirname } from "node:path";
+import { resolve, dirname, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
@@ -56,9 +56,12 @@ for (const file of ["package.json", "culiq-tool.js", "README.md"]) {
 	writeFileSync(path, text);
 }
 
-const displayName = name.replace(/^@[^/]+\//, "");
+// The directory is created at `target` (e.g. @scope/name), so the printed
+// path must be relative to the cwd the user ran this from — stripping the
+// scope would name a directory that does not exist.
+const createdPath = relative(process.cwd(), target) || ".";
 console.log(`Created ${name}`);
 console.log(`  tool name: ${toolName}`);
-console.log(`  cd ${displayName}`);
+console.log(`  cd ${createdPath}`);
 console.log(`  pnpm install`);
 console.log(`  pnpm check    # type-check your tool`);
