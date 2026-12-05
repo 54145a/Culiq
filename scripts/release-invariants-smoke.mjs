@@ -89,14 +89,12 @@ const create = readJson("packages/create-culiq/package.json");
 		const step = steps.find((s) => s["working-directory"] === dir);
 		check(`${dir}: skips an already-published version`, /pnpm view "\$name@\$version" version/.test(runOf(step)), runOf(step).slice(0, 120));
 
-		// A tag build checks out a detached HEAD, and pnpm's publish-branch
-		// check rejects that ("publish-branch is set to master|main"). pnpm skips
-		// only that check when it sees CI, so the step must set the variable
-		// itself — pnpm/setup replaces the step environment and the runner's own
-		// CI does not reach the shell. Prefer this over `--no-git-checks`, which
-		// would also drop the dirty-tree guard.
-		check(`${dir}: tells pnpm it is running in CI`, String(step?.env?.CI ?? "") === "true", JSON.stringify(step?.env));
-		check(`${dir}: keeps pnpm's other git checks`, !/--no-git-checks/.test(runOf(step)), "CI=true already skips only the branch check");
+		// A tag build checks out a detached HEAD, which pnpm rejects as "not the
+		// publish branch". `--no-git-checks` is the only thing that reliably gets
+		// past it: CI=true reaches the shell but does not change pnpm's mind on
+		// the GitHub runner. The checks it disables — clean tree, branch, remote
+		// sync — are answered by the tag itself.
+		check(`${dir}: publishes from a detached tag checkout`, /pnpm publish\b[^\n]*--no-git-checks/.test(runOf(step)), runOf(step).slice(-120));
 	}
 
 	// create-culiq is published today as a 0.0.0 reserved-name placeholder with
