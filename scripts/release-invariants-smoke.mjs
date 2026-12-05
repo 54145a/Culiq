@@ -27,6 +27,25 @@ const manifest = readJson("src/manifest.base.json");
 const sandbox = readJson("packages/culiq-sandbox/package.json");
 const create = readJson("packages/create-culiq/package.json");
 
+// 0. The package manager is pinned by range, not by exact version.
+//
+// `packageManager` names one exact version, and pnpm silently ignores a range
+// there — a project that wrote `pnpm@^12` would keep using whatever pnpm it
+// happened to have. `devEngines.packageManager` is the field that supports
+// ranges, and the floor matters: `pnpm dist-tag` only gained OIDC support in
+// 12.12.1, and before that the release workflow's dist-tag step fell back to
+// stored credentials and failed with ERR_PNPM_UNAUTHORIZED.
+{
+	const pm = root.devEngines?.packageManager;
+	check("package manager is declared via devEngines", Boolean(pm), JSON.stringify(root.devEngines));
+	check("devEngines names pnpm", pm?.name === "pnpm", String(pm?.name));
+	const version = String(pm?.version ?? "");
+	check("the version is a range, not an exact pin", /[<>=^~*]/.test(version), version);
+	check("the range keeps dist-tag OIDC available", /12\.12\.1/.test(version), `${version} must not drop below 12.12.1`);
+	check("the range does not span a major", !/\^?\s*\*|>=\s*\d+\s*$/.test(version), version);
+	check("the legacy exact field is gone", root.packageManager === undefined, String(root.packageManager));
+}
+
 // 1. The extension's own version is consistent across its two sources.
 {
 	check("manifest version is a Chrome-legal version", /^\d+(\.\d+){0,3}$/.test(manifest.version), manifest.version);
