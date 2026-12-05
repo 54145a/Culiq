@@ -62,6 +62,27 @@ const create = readJson("packages/create-culiq/package.json");
 	check("template's dependency name matches the package", sandbox.name === "@culiq/sandbox", sandbox.name);
 }
 
+// 4b. Each target build must produce its own inputs.
+//
+// `sandbox-frame.html` and `public/` are build artifacts of `build:assets`, and
+// they are gitignored. CRXJS resolves the manifest's `sandbox.pages` entry
+// against the repo root, so a build that skips `build:assets` fails with
+// "Cannot resolve entry module sandbox-frame.html". CI only ran the smoke tests
+// (which build the frame as a side effect) on the chrome leg, so the firefox leg
+// — tests skipped — broke while chrome kept passing.
+{
+	const scripts = root.scripts ?? {};
+	for (const target of ["chrome", "firefox"]) {
+		const cmd = String(scripts[`build:${target}`] ?? "");
+		check(`build:${target} builds the assets it depends on`, cmd.includes("build:assets"), cmd);
+	}
+	check(
+		"the combined build does not repeat build:assets",
+		!String(scripts.build ?? "").includes("build:assets"),
+		String(scripts.build),
+	);
+}
+
 // 5. Everything that will be published is publishable.
 {
 	for (const [label, pkg] of [["@culiq/sandbox", sandbox], ["create-culiq", create]]) {
