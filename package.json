@@ -2,7 +2,13 @@
 	"name": "@54145a/culiq",
 	"version": "1.3.1-beta.2",
 	"type": "module",
-	"packageManager": "pnpm@12.2.1",
+	"devEngines": {
+		"packageManager": {
+			"name": "pnpm",
+			"version": ">=12.12.1 <13.0.0",
+			"onFail": "download"
+		}
+	},
 	"description": "Culiq — browser agent Chrome extension",
 	"engines": {
 		"node": ">=22.18"
