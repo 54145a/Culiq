@@ -88,6 +88,15 @@ const create = readJson("packages/create-culiq/package.json");
 	for (const dir of ["packages/culiq-sandbox", "packages/create-culiq"]) {
 		const step = steps.find((s) => s["working-directory"] === dir);
 		check(`${dir}: skips an already-published version`, /pnpm view "\$name@\$version" version/.test(runOf(step)), runOf(step).slice(0, 120));
+
+		// A tag build checks out a detached HEAD, and pnpm's publish-branch
+		// check rejects that ("publish-branch is set to master|main"). pnpm skips
+		// only that check when it sees CI, so the step must set the variable
+		// itself — pnpm/setup replaces the step environment and the runner's own
+		// CI does not reach the shell. Prefer this over `--no-git-checks`, which
+		// would also drop the dirty-tree guard.
+		check(`${dir}: tells pnpm it is running in CI`, String(step?.env?.CI ?? "") === "true", JSON.stringify(step?.env));
+		check(`${dir}: keeps pnpm's other git checks`, !/--no-git-checks/.test(runOf(step)), "CI=true already skips only the branch check");
 	}
 
 	// create-culiq is published today as a 0.0.0 reserved-name placeholder with
