@@ -244,6 +244,10 @@ export function evaluate(signal: AbortSignal, code: string): Promise<SandboxOutc
 }
 
 export const sandboxExecTool: AgentTool = defineTool("sandbox_exec", {
+	// One sandbox session per turn, and its output events are a single stream.
+	// Running two sandbox calls at once would deliver each call's output to
+	// every listener, attributing it to the wrong tool result.
+	executionMode: "sequential",
 	parameters: {
 		type: "object",
 		properties: {

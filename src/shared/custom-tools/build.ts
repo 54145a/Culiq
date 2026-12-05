@@ -34,7 +34,11 @@ export function buildCustomToolAgentTool(meta: CustomToolMeta, artifact: string)
 		description: meta.description,
 		parameters: meta.parameters,
 		custom: true,
-		executionMode: meta.executionMode,
+		// Custom tools share the turn's single sandbox session, whose output
+		// events form one stream. Unless a tool explicitly opts into parallel,
+		// run it sequentially so one call's output cannot be attributed to
+		// another's result.
+		executionMode: meta.executionMode ?? "sequential",
 		async execute(args, signal, output) {
 			if (!signal) return toResult("custom tool requires an AbortSignal.", true);
 			// The tool emits extra output entries by dispatching on its sandbox
