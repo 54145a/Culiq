@@ -42,14 +42,14 @@ jobs:
             core.setOutput("tag", match ? tag : `dev-${context.sha.slice(0, 7)}`);
             core.setOutput("version", match ? match[1] : "");
 
-      - uses: pnpm/action-setup@v5
-
-      - uses: actions/setup-node@v5
+      # Installs pnpm and Node in one step. The pnpm version comes from
+      # `packageManager`, the Node version from .nvmrc, and `require-lockfile`
+      # makes the automatic install fail on a stale lockfile instead of
+      # rewriting it.
+      - uses: pnpm/setup@v3
         with:
-          node-version-file: .nvmrc
-          cache: pnpm
-
-      - run: pnpm install --frozen-lockfile
+          cache: true
+          require-lockfile: true
 
       - name: Lint, type check and smoke tests
         if: matrix.target == 'chrome'
@@ -101,15 +101,23 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: read
+    # pnpm/setup replaces setup-node, which is what used to write the registry
+    # `.npmrc` from `registry-url` + NODE_AUTH_TOKEN. pnpm reads the token from
+    # its own multi-registry variable instead; job-level env so every publish
+    # and dist-tag step sees it, not just the setup step.
+    env:
+      pnpm_config__auth: |
+        {
+          "https://registry.npmjs.org": {
+            "@": { "authToken": ${{ toJSON(secrets.NPM_TOKEN) }} }
+          }
+        }
     steps:
       - uses: actions/checkout@v5
 
-      - uses: pnpm/action-setup@v5
-
-      - uses: actions/setup-node@v5
+      - uses: pnpm/setup@v3
         with:
-          node-version-file: .nvmrc
-          registry-url: https://registry.npmjs.org
+          require-lockfile: true
 
       - name: Resolve version from tag
         id: meta
@@ -143,16 +151,12 @@ jobs:
 
       - name: Publish @culiq/sandbox
         working-directory: packages/culiq-sandbox
-        env:
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
         run: pnpm publish --ignore-scripts --access public --tag "${{ steps.meta.outputs.dist_tag }}"
 
       # create-culiq's template depends on @culiq/sandbox by name, so the types
       # package must already be resolvable when a scaffolded project installs.
       - name: Publish create-culiq
         working-directory: packages/create-culiq
-        env:
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
         run: pnpm publish --ignore-scripts --access public --tag "${{ steps.meta.outputs.dist_tag }}"
 
       # A first release is often a prerelease, which lands on `beta` and leaves
@@ -165,15 +169,13 @@ jobs:
       # existence check would leave `latest` on the placeholder forever.
       - name: Point latest at the first published version
         if: steps.meta.outputs.prerelease == 'true'
-        env:
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
         run: |
           for pkg in @culiq/sandbox create-culiq; do
-            current=$(npm view "$pkg@latest" version 2>/dev/null || true)
+            current=$(pnpm view "$pkg@latest" version 2>/dev/null || true)
             if [[ -n "$current" && "$current" != "0.0.0" ]]; then
               echo "$pkg latest is already $current — leaving it alone"
             else
               echo "$pkg has no usable latest (${current:-unset}); pointing it at ${{ steps.meta.outputs.version }}"
-              npm dist-tag add "$pkg@${{ steps.meta.outputs.version }}" latest
+              pnpm dist-tag add "$pkg@${{ steps.meta.outputs.version }}" latest
             fi
           done

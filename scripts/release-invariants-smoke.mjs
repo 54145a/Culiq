@@ -52,6 +52,18 @@ const create = readJson("packages/create-culiq/package.json");
 	check("workflow verifies both package versions", /for dir in packages\/culiq-sandbox packages\/create-culiq/.test(workflow));
 	check("workflow sets latest when a prerelease is the first publish", /dist-tag add .* latest/.test(workflow));
 
+	// The setup step installs both pnpm and Node. That also removed
+	// actions/setup-node, which was what turned `registry-url` +
+	// NODE_AUTH_TOKEN into the registry `.npmrc` the publish steps relied on.
+	// The token must now come from pnpm's own variable, or publishing fails
+	// with E401 while everything before it stays green.
+	check("workflow sets up pnpm and Node in one step", /uses: pnpm\/setup@/.test(workflow));
+	check("no step still depends on actions/setup-node", !/actions\/setup-node@/.test(workflow), "publish auth came from its registry-url");
+	check("publish auth comes from pnpm's own token variable", /pnpm_config__auth:/.test(workflow));
+
+	// pnpm/setup does not install npm, so the dist-tag step must not call it.
+	check("dist-tag step does not call npm", !/\bnpm (view|dist-tag)\b/.test(workflow));
+
 	// create-culiq is published today as a 0.0.0 reserved-name placeholder with
 	// no bin, so it resolves as a `latest` while being unusable. A guard that
 	// only checks whether `latest` exists would keep `pnpm create culiq` broken
